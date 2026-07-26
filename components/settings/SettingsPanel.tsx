@@ -102,6 +102,7 @@ export default function SettingsPanel({
       ref={dialogRef}
       onClick={handleBackdropClick}
       aria-label="Settings"
+      className="settings-dialog"
       style={{
         position: 'fixed',
         inset: 'unset',
@@ -109,7 +110,6 @@ export default function SettingsPanel({
         right: 0,
         bottom: 0,
         margin: 0,
-        height: '100vh',
         maxWidth: '24rem',
         width: '100%',
         borderRadius: '8px 0 0 8px',

@@ -273,6 +273,7 @@
 
 .history-shell {
   max-height: min(42rem, calc(100vh - 2rem));
+  max-height: min(42rem, calc(100dvh - 2rem));
 }
 
 .history-header,
@@ -305,7 +306,9 @@
 
 .history-best-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  /* auto-fill keeps every card wide enough for its label; narrow screens
+     wrap to two columns instead of clipping "Graphemes". */
+  grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
   gap: 0.5rem;
 }
 
@@ -826,4 +829,27 @@
   background: var(--bg-secondary);
   font-size: 0.78rem;
   font-family: inherit;
+}
+
+@media (pointer: coarse) {
+  .btn-primary,
+  .btn-secondary,
+  .btn-ghost,
+  .clear-button,
+  .segment-button,
+  .result-details-toggle {
+    min-height: 2.75rem;
+  }
+
+  .toggle-row {
+    min-height: 2.75rem;
+  }
+}
+
+@media (max-width: 400px) {
+  /* Three side-by-side action buttons clip their labels on the narrowest
+     phones; stack them instead. */
+  .result-actions {
+    grid-template-columns: 1fr;
+  }
 }

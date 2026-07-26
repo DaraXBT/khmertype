@@ -303,3 +303,20 @@
   color: var(--text-primary);
   font-size: 0.88rem;
 }
+
+@media (pointer: coarse) {
+  .control-tab {
+    min-height: 2.5rem;
+  }
+
+  .restart-button {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+
+  /* Touch users cannot hover to rediscover a faded control. */
+  .restart-button,
+  .restart-button[data-state="typing"] {
+    opacity: 0.55;
+  }
+}

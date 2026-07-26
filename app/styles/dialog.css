@@ -1,6 +1,7 @@
 dialog {
   max-width: calc(100vw - 2rem);
   max-height: calc(100vh - 2rem);
+  max-height: calc(100dvh - 2rem);
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--bg-card);
@@ -81,5 +82,13 @@ dialog::backdrop {
   dialog {
     max-width: calc(100vw - 1rem);
     max-height: calc(100vh - 1rem);
+    max-height: calc(100dvh - 1rem);
   }
+}
+
+/* Right-anchored settings drawer: dvh keeps the footer of the panel above
+   iOS Safari's collapsing toolbar (100vh over-measures there). */
+dialog.settings-dialog {
+  height: 100vh;
+  height: 100dvh;
 }

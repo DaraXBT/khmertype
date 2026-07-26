@@ -136,6 +136,11 @@
   display: flex;
   gap: 0.22rem;
   justify-content: center;
+  /* Keys never shrink below their natural size; the keyboard container
+     scrolls horizontally on narrow screens instead of spilling keys past
+     both edges. */
+  min-width: max-content;
+  margin: 0 auto;
 }
 
 .keyboard-space-row {
@@ -247,4 +252,11 @@
   color: var(--text-secondary);
   font-size: 0.72rem;
   font-weight: 600;
+}
+
+@media (pointer: coarse) {
+  .keyboard-alert-dismiss {
+    width: 2.5rem;
+    height: 2.5rem;
+  }
 }
