@@ -21,6 +21,7 @@ import { computeStats } from '@/lib/typing-metrics';
 import { getInitialText, preloadTextModules, type TextOptions } from '@/lib/load-text';
 import { playKeystrokeSound } from '@/lib/sound';
 import {
+  isTestComplete,
   shouldRejectStopOnError,
   buildReplayFromComparisons,
   computePaceIndex,
@@ -80,6 +81,10 @@ export default function TypingTest({
   const hiddenInputRef = useRef<HTMLTextAreaElement>(null);
   const rawInputRef = useRef('');
   const comparisonsRef = useRef<ReturnType<typeof compareKhmerInput>>([]);
+  // Baseline for the stop-on-error gate. Updated synchronously on every
+  // accepted keystroke because React state (`comparisons`) is one render
+  // behind when two input events land in the same task (IME batching).
+  const lastComparisonsRef = useRef<ReturnType<typeof compareKhmerInput>>([]);
   const textRequestRef = useRef(0);
   const prevCorrectCountRef = useRef(0);
 
@@ -95,7 +100,10 @@ export default function TypingTest({
     () => compareKhmerInput(targetGraphemes, inputGraphemes),
     [targetGraphemes, inputGraphemes],
   );
-  comparisonsRef.current = comparisons;
+
+  useEffect(() => {
+    comparisonsRef.current = comparisons;
+  }, [comparisons]);
 
   const currentIndex = inputGraphemes.length;
 
@@ -187,8 +195,12 @@ export default function TypingTest({
     setStatus('idle');
     setStartTime(null);
     setEndTime(null);
+    // An Escape mid-composition would otherwise leave `composing` latched on
+    // and every subsequent input event dropped.
+    setComposing(false);
     resetTimer();
     prevCorrectCountRef.current = 0;
+    lastComparisonsRef.current = [];
     if (nextTarget !== undefined) {
       setTargetText(nextTarget);
     }
@@ -250,7 +262,10 @@ export default function TypingTest({
 
   useEffect(() => {
     if (status !== 'complete') return;
-    if (!startTime) return;
+    if (startTime === null) return;
+    // A completion with no surviving input (e.g. time-up after deleting
+    // everything) is not a result worth recording.
+    if (rawInputRef.current.length === 0) return;
 
     if (settings.soundEnabled) playKeystrokeSound('complete');
 
@@ -292,9 +307,9 @@ export default function TypingTest({
   }, [mode, targetText, textOptions, resetTypingState, loadTargetText]);
 
   const tryComplete = useCallback(
-    (inputLength: number) => {
+    (nextComparisons: ReturnType<typeof compareKhmerInput>) => {
       if (mode === 'time') return;
-      if (inputLength >= targetGraphemes.length && targetGraphemes.length > 0) {
+      if (isTestComplete(targetGraphemes.length, nextComparisons)) {
         setEndTime(performance.now());
         setStatus('complete');
       }
@@ -313,18 +328,24 @@ export default function TypingTest({
       // and stop-on-error gates reuse this single computation.
       const segments = segmentKhmerText(value);
       const nextComparisons = compareKhmerInput(targetGraphemes, segments);
-      const isAddition = value.length > rawInputRef.current.length;
+      const previousValue = rawInputRef.current;
+      // A same-length replacement (select-all-and-type, autocorrect) is new
+      // text just as much as an append; only pure deletions are exempt from
+      // the error gates.
+      const isAddition =
+        value.length > previousValue.length ||
+        (value.length === previousValue.length && value !== previousValue);
       const hasError = nextComparisons.some(
         (c) => c.status === 'incorrect' || c.status === 'extra',
       );
 
       if (settings.strictMode && isAddition && hasError) {
-        syncTextareaValue(rawInputRef.current);
+        syncTextareaValue(previousValue);
         return;
       }
 
-      if (shouldRejectStopOnError(settings.stopOnError, comparisons, nextComparisons)) {
-        syncTextareaValue(rawInputRef.current);
+      if (shouldRejectStopOnError(settings.stopOnError, lastComparisonsRef.current, nextComparisons)) {
+        syncTextareaValue(previousValue);
         return;
       }
 
@@ -333,18 +354,19 @@ export default function TypingTest({
         setStatus('typing');
       }
 
+      const correctCount = nextComparisons.filter((c) => c.status === 'correct').length;
       if (settings.soundEnabled && isAddition) {
-        const correctCount = nextComparisons.filter((c) => c.status === 'correct').length;
         if (hasError) playKeystrokeSound('incorrect');
         else if (correctCount > prevCorrectCountRef.current) playKeystrokeSound('correct');
-        prevCorrectCountRef.current = correctCount;
       }
+      prevCorrectCountRef.current = correctCount;
 
       rawInputRef.current = value;
+      lastComparisonsRef.current = nextComparisons;
       setRawInput(value);
-      tryComplete(segments.length);
+      tryComplete(nextComparisons);
     },
-    [status, settings.strictMode, settings.soundEnabled, settings.stopOnError, targetGraphemes, comparisons, tryComplete, syncTextareaValue],
+    [status, settings.strictMode, settings.soundEnabled, settings.stopOnError, targetGraphemes, tryComplete, syncTextareaValue],
   );
 
   const handleModeChange = useCallback(
@@ -503,7 +525,7 @@ export default function TypingTest({
                 if (
                   e.key === 'Enter' &&
                   (e.ctrlKey || e.metaKey) &&
-                  mode === 'practice' &&
+                  mode !== 'time' &&
                   status === 'typing'
                 ) {
                   e.preventDefault();
@@ -537,7 +559,7 @@ export default function TypingTest({
           )}
 
           <div className="restart-row">
-            {mode === 'practice' && status === 'typing' && (
+            {mode !== 'time' && status === 'typing' && (
               <button
                 type="button"
                 onClick={finishTest}

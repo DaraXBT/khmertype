@@ -14,8 +14,8 @@ import type { GraphemeStatus } from '@/types/typing';
 import type { TestMode, TimeOption, LengthOption } from '@/types/typing';
 import { DEFAULT_SETTINGS, themes } from '@/lib/themes';
 import {
-  CURRENT_METRICS_VERSION,
   LEGACY_METRICS_VERSION,
+  METRICS_VERSIONS,
   sanitizeMetricsVersion,
   type MetricsVersion,
 } from '@/lib/metrics-version';
@@ -195,13 +195,17 @@ export function sanitizePersonalBest(raw: unknown): PersonalBest {
     return Object.keys(byMode).length > 0 ? byMode : undefined;
   };
 
-  const nestedV1 = readVersion(LEGACY_METRICS_VERSION, raw[LEGACY_METRICS_VERSION]);
-  const nestedV2 = readVersion(CURRENT_METRICS_VERSION, raw[CURRENT_METRICS_VERSION]);
-  if (nestedV1) pb[LEGACY_METRICS_VERSION] = nestedV1;
-  if (nestedV2) pb[CURRENT_METRICS_VERSION] = nestedV2;
+  let hasNested = false;
+  for (const version of METRICS_VERSIONS) {
+    const nested = readVersion(version, raw[version]);
+    if (nested) {
+      pb[version] = nested;
+      hasNested = true;
+    }
+  }
 
   // Pre-v2 storage was a flat mode -> result object. Preserve it as v1.
-  if (!nestedV1 && !nestedV2) {
+  if (!hasNested) {
     const legacy = readVersion(LEGACY_METRICS_VERSION, raw);
     if (legacy) pb[LEGACY_METRICS_VERSION] = legacy;
   }

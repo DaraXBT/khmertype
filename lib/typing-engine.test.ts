@@ -2,6 +2,12 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { GraphemeComparison } from '@/types/typing';
 import {
+  compareKhmerInput,
+  segmentKhmerTargetText,
+  segmentKhmerText,
+} from './khmer-segmenter.ts';
+import {
+  isTestComplete,
   buildReplayFromComparisons,
   computePaceIndex,
   countMistakes,
@@ -65,4 +71,49 @@ test('resolveFinalDurationMs uses measured span for non-time modes', () => {
 test('resolveFinalDurationMs falls back when timestamps are missing', () => {
   assert.equal(resolveFinalDurationMs('length', 0, null, 1234, 4242), 4242);
   assert.equal(resolveFinalDurationMs('custom', 0, 1000, null, 4242), 4242);
+});
+
+// --- isTestComplete (metrics v3 completion predicate) ---
+
+function completionFor(target: string, input: string): boolean {
+  const targetGraphemes = segmentKhmerTargetText(target);
+  const comparisons = compareKhmerInput(targetGraphemes, segmentKhmerText(input));
+  return isTestComplete(targetGraphemes.length, comparisons);
+}
+
+test('isTestComplete waits for the final multi-codepoint cluster to be fully typed', () => {
+  // A partially-typed final cluster segments to the same grapheme count as the
+  // completed one; the old count-based predicate ended the test here.
+  assert.equal(completionFor('ក ស្តាំ', 'ក ស'), false);
+  assert.equal(completionFor('ក ស្តាំ', 'ក ស្តាំ'), true);
+  assert.equal(completionFor('ខ្ញុំ', 'ខ្ញ'), false);
+  assert.equal(completionFor('ខ្ញុំ', 'ខ្ញុំ'), true);
+  assert.equal(completionFor('ស្តាំ', 'ស'), false);
+});
+
+test('isTestComplete completes on a committed incorrect final cluster', () => {
+  assert.equal(completionFor('កខ', 'កគ'), true);
+});
+
+test('isTestComplete completes after a cluster-splitting typo fills the final slot', () => {
+  // Dropping the COENG splits one cluster into two; the final target index is
+  // then a committed incorrect and the test ends normally.
+  assert.equal(completionFor('ក ស្តាំ', 'ក សតាំ'), true);
+});
+
+test('isTestComplete never fires when a cluster merge starves the target length', () => {
+  // An extra COENG merges two target clusters into one typed cluster, so the
+  // last target index stays pending; the manual Finish action is the exit.
+  assert.equal(completionFor('កម', 'ក្ម'), false);
+  assert.equal(completionFor('កម ខ', 'ក្ម ខ'), false);
+});
+
+test('isTestComplete handles empty boundaries', () => {
+  assert.equal(completionFor('', ''), false);
+  assert.equal(completionFor('កខ', ''), false);
+  assert.equal(isTestComplete(0, []), false);
+});
+
+test('resolveFinalDurationMs clamps a negative wall-clock span to zero', () => {
+  assert.equal(resolveFinalDurationMs('length', 0, 2000, 1000, 42), 0);
 });

@@ -58,7 +58,7 @@ test('sanitizeResults preserves current metrics and raw input', () => {
     },
   ]);
 
-  assert.equal(result.metricsVersion, 2);
+  assert.equal(result.metricsVersion, CURRENT_METRICS_VERSION);
   assert.equal(result.rawInput, 'ខែ្មរ');
 });
 
@@ -114,6 +114,36 @@ test('sanitizePersonalBest keeps v1 and v2 scores isolated', () => {
 
   assert.equal(personalBests[1]?.time?.id, 'v1');
   assert.equal(personalBests[2]?.time?.id, 'v2');
+});
+
+test('sanitizePersonalBest round-trips all three version buckets', () => {
+  const base = {
+    timestamp: 1,
+    mode: 'time',
+    textSnippet: 'ខ្មែរ',
+    stats: {
+      gpm: 40,
+      wpm: 8,
+      accuracy: 98,
+      consistency: 90,
+      duration: 60000,
+      correctGraphemes: 40,
+      incorrectGraphemes: 1,
+      extraGraphemes: 0,
+      totalGraphemes: 41,
+      mistakes: 1,
+    },
+  };
+  const personalBests = sanitizePersonalBest({
+    1: { time: { ...base, id: 'v1', metricsVersion: 1 } },
+    2: { time: { ...base, id: 'v2', metricsVersion: 2 } },
+    3: { time: { ...base, id: 'v3', metricsVersion: 3 } },
+  });
+
+  assert.equal(personalBests[1]?.time?.id, 'v1');
+  assert.equal(personalBests[2]?.time?.id, 'v2');
+  assert.equal(personalBests[3]?.time?.id, 'v3');
+  assert.equal(personalBests[3]?.time?.metricsVersion, 3);
 });
 
 test('storage updates personal bests within their own metrics version', () => {

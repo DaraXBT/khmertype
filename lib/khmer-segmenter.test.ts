@@ -42,7 +42,7 @@ test('compareKhmerInput marks incorrect cluster', () => {
   assert.equal(result[0].status, 'incorrect');
 });
 
-test('normalizeKhmerText collapses whitespace without trimming edges', () => {
+test('normalizeKhmerText preserves whitespace exactly as authored', () => {
   assert.equal(normalizeKhmerText('  hello   world  '), '  hello   world  ');
   assert.equal(normalizeKhmerText('hello   world'), 'hello   world');
 });
@@ -100,4 +100,29 @@ test('repeated whitespace remains visible to scoring', () => {
   const input = segmentKhmerText('ក  ខ');
   const result = compareKhmerInput(target, input);
   assert.ok(result.some((entry) => entry.status === 'incorrect' || entry.status === 'extra'));
+});
+
+// --- metrics v3: COENG fallback containment and target sanitization ---
+
+test('normalizeKhmerTargetText contains a malformed run to its own fallback', () => {
+  // A standalone orphan COENG must not strip the reviewed COENG DA choices
+  // from the well-formed words around it.
+  const result = normalizeKhmerTargetText('\u1794\u178E\u17D2\u178A\u17B6\u17C6 \u17D2\u178A \u1782\u17D2\u179A\u1794\u178A\u178E\u17D2\u178A\u1794\u17CB');
+  assert.ok(result.includes('\u178E\u17D2\u178A\u17B6\u17C6'), `first DA lost in ${result}`);
+  assert.ok(result.includes('\u178A\u178E\u17D2\u178A\u1794\u17CB'), `second DA lost in ${result}`);
+});
+
+test('prepareTargetText removes joiners that corrupt cluster segmentation', () => {
+  assert.equal(prepareTargetText('\u1780\u200C\u1781'), '\u1780\u1781'); // ZWNJ
+  assert.equal(prepareTargetText('\u1780\u200D\u1781'), '\u1780\u1781'); // ZWJ
+});
+
+test('prepareTargetText folds exotic spaces to a plain space', () => {
+  assert.equal(prepareTargetText('\u1780\u00A0\u1781'), '\u1780 \u1781'); // NBSP
+  assert.equal(prepareTargetText('\u1780\u3000\u1781'), '\u1780 \u1781'); // ideographic space
+  assert.equal(prepareTargetText('\u1780\u2009\u1781'), '\u1780 \u1781'); // thin space
+});
+
+test('prepareTargetText keeps ZWSP — the NiDA plain-Space output', () => {
+  assert.equal(prepareTargetText('\u1780\u200B\u1781'), '\u1780\u200B\u1781');
 });

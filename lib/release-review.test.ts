@@ -68,7 +68,7 @@ function usabilityEvidence(
   return {
     schemaVersion: 1,
     appVersion: '0.1.0',
-    metricsVersion: 2,
+    metricsVersion: 3,
     reviewerId: 'nida-reviewer-01',
     role: 'nida-usability',
     reviewedAt: '2026-07-17',

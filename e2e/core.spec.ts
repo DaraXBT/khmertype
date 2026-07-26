@@ -61,10 +61,12 @@ test('raw input and legacy/current scores survive the result flow', async ({ pag
   await page.getByRole('button', { name: 'View history' }).click();
   const history = page.getByRole('dialog', { name: 'Typing history' });
   await expect(history).toBeVisible();
-  await expect(history.getByText('Best · v2', { exact: true })).toBeVisible();
-  await expect(history.getByText('Legacy best', { exact: true })).toBeVisible();
+  await expect(history.getByText('Best · v3', { exact: true })).toBeVisible();
+  await expect(history.getByText('Earlier scoring', { exact: true })).toBeVisible();
   await expect(
-    history.getByText('Legacy and v2 scores are not directly comparable.', { exact: true }),
+    history.getByText('Scores from different metrics versions are not directly comparable.', {
+      exact: true,
+    }),
   ).toBeVisible();
   await expect(history.getByText('Legacy scoring', { exact: true }).first()).toBeVisible();
   expect(failures).toEqual([]);

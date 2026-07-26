@@ -5,7 +5,8 @@ import { LuTrash2, LuX } from 'react-icons/lu';
 import { storage } from '@/lib/storage';
 import {
   CURRENT_METRICS_VERSION,
-  LEGACY_METRICS_VERSION,
+  METRICS_VERSIONS,
+  PREVIOUS_METRICS_VERSION,
 } from '@/lib/metrics-version';
 import type { SavedResult } from '@/types/results';
 import type { TestMode } from '@/types/typing';
@@ -32,6 +33,12 @@ function resultKey(result: SavedResult): string {
   return `${result.metricsVersion}:${result.mode}`;
 }
 
+function versionBadge(result: SavedResult): string | null {
+  if (result.metricsVersion === CURRENT_METRICS_VERSION) return null;
+  if (result.metricsVersion === PREVIOUS_METRICS_VERSION) return 'v2 scoring';
+  return 'Legacy scoring';
+}
+
 function ResultRow({
   result,
   personalBest,
@@ -49,8 +56,8 @@ function ResultRow({
         <div className="history-meta">
           <span>{Math.round(result.stats.accuracy)}% accuracy</span>
           <span className="history-mode">{MODE_LABELS[result.mode]}</span>
-          {result.metricsVersion === LEGACY_METRICS_VERSION && (
-            <span className="history-version-badge">Legacy scoring</span>
+          {versionBadge(result) && (
+            <span className="history-version-badge">{versionBadge(result)}</span>
           )}
           {gpmDelta !== null && (
             <span className={gpmDelta >= 0 ? 'history-delta-positive' : 'history-delta-negative'}>
@@ -75,11 +82,9 @@ function ResultRow({
 function BestSection({
   label,
   results,
-  legacy = false,
 }: {
   label: string;
   results: SavedResult[];
-  legacy?: boolean;
 }) {
   if (results.length === 0) return null;
   return (
@@ -90,7 +95,9 @@ function BestSection({
           <div key={resultKey(result)} className="history-best-card">
             <div className="history-best-score">{Math.round(result.stats.gpm)}</div>
             <div className="history-best-mode">{MODE_LABELS[result.mode]}</div>
-            {legacy && <div className="history-version-badge">Legacy scoring</div>}
+            {versionBadge(result) && (
+              <div className="history-version-badge">{versionBadge(result)}</div>
+            )}
           </div>
         ))}
       </div>
@@ -116,8 +123,8 @@ export default function HistoryList({ open, onClose }: HistoryListProps) {
     () => personalBests.filter((result) => result.metricsVersion === CURRENT_METRICS_VERSION),
     [personalBests],
   );
-  const legacyBests = useMemo(
-    () => personalBests.filter((result) => result.metricsVersion === LEGACY_METRICS_VERSION),
+  const priorBests = useMemo(
+    () => personalBests.filter((result) => result.metricsVersion !== CURRENT_METRICS_VERSION),
     [personalBests],
   );
   const visibleResults = useMemo(
@@ -129,10 +136,8 @@ export default function HistoryList({ open, onClose }: HistoryListProps) {
     if (!open) return;
     setResults(storage.getResults().slice(0, 12));
     const stored = storage.getPersonalBest();
-    const flattened = [
-      ...Object.values(stored[CURRENT_METRICS_VERSION] ?? {}),
-      ...Object.values(stored[LEGACY_METRICS_VERSION] ?? {}),
-    ]
+    const flattened = METRICS_VERSIONS
+      .flatMap((version) => Object.values(stored[version] ?? {}))
       .filter((result): result is SavedResult => Boolean(result))
       .sort((a, b) => b.stats.gpm - a.stats.gpm);
     setPersonalBests(flattened);
@@ -198,10 +203,12 @@ export default function HistoryList({ open, onClose }: HistoryListProps) {
         </div>
 
         <div className="history-content">
-          <BestSection label="Best · v2" results={currentBests} />
-          <BestSection label="Legacy best" results={legacyBests} legacy />
-          {legacyBests.length > 0 && currentBests.length > 0 && (
-            <p className="history-version-note">Legacy and v2 scores are not directly comparable.</p>
+          <BestSection label="Best · v3" results={currentBests} />
+          <BestSection label="Earlier scoring" results={priorBests} />
+          {priorBests.length > 0 && currentBests.length > 0 && (
+            <p className="history-version-note">
+              Scores from different metrics versions are not directly comparable.
+            </p>
           )}
 
           {results.length > 0 && (

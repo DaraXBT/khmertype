@@ -1,4 +1,3 @@
-import { segmentKhmerText, compareKhmerInput } from '@/lib/khmer-segmenter';
 import type { GraphemeComparison, TestMode } from '@/types/typing';
 import type { GraphemeReplayEntry } from '@/types/results';
 import type { StopOnError } from '@/types/settings';
@@ -23,14 +22,29 @@ export function resolveFinalDurationMs(
   fallbackMs: number,
 ): number {
   if (mode === 'time') return timeLimitMs;
-  if (startTime !== null && endTime !== null) return endTime - startTime;
+  if (startTime !== null && endTime !== null) return Math.max(0, endTime - startTime);
   return fallbackMs;
 }
 
-export function violatesStrictMode(targetGraphemes: string[], value: string): boolean {
-  const segments = segmentKhmerText(value);
-  const comps = compareKhmerInput(targetGraphemes, segments);
-  return comps.some((c) => c.status === 'incorrect' || c.status === 'extra');
+/**
+ * Whether a non-time test has been brought to its natural end.
+ *
+ * The test completes only when the comparison at the *last target index* is
+ * committed — `'correct'` or `'incorrect'`. Raw grapheme counts must not be
+ * used: a partially-typed final cluster segments to the same count as the
+ * finished one (ending the test on its first codepoint), and a
+ * cluster-splitting typo inflates the count past the target. `'typing'` means
+ * the final cluster is still being composed; `'pending'` means input never
+ * reached it (e.g. a cluster-merging typo) — the manual Finish action is the
+ * escape hatch for that case.
+ */
+export function isTestComplete(
+  targetLength: number,
+  comparisons: GraphemeComparison[],
+): boolean {
+  if (targetLength === 0) return false;
+  const last = comparisons[targetLength - 1];
+  return last !== undefined && (last.status === 'correct' || last.status === 'incorrect');
 }
 
 export function countMistakes(comparisons: GraphemeComparison[]): number {

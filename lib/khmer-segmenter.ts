@@ -28,7 +28,19 @@ export function normalizeKhmerText(text: string): string {
  * the site count safely falls back to SIL's normalized result.
  */
 export function normalizeKhmerTargetText(text: string): string {
-  const nfc = text.normalize('NFC');
+  // Restore choices per whitespace-delimited run. Whitespace is a syllable
+  // boundary, so normalization never acts across it, and a malformed run (one
+  // whose COENG sites don't survive normalization one-to-one) falls back to
+  // SIL's output for that run alone instead of stripping every reviewed
+  // COENG DA in the document.
+  return text
+    .split(/(\s+)/)
+    .map((run) => (/^\s/.test(run) ? run : restoreCoengChoices(run)))
+    .join('');
+}
+
+function restoreCoengChoices(run: string): string {
+  const nfc = run.normalize('NFC');
   const coengChoices = [...nfc.matchAll(COENG_SITE_PATTERN)]
     .map((match) => match[1]);
   const normalized = normalizeKhmerText(nfc);
@@ -43,10 +55,21 @@ export function normalizeKhmerTargetText(text: string): string {
   );
 }
 
-/** Prepare pasted/generated target text for the app's single-line surface. */
+/**
+ * Prepare pasted/generated target text for the app's single-line surface.
+ *
+ * Joiners (ZWNJ/ZWJ) are removed: they silently corrupt cluster segmentation
+ * (khnormal even relocates ZWJ, shifting every later position). Non-ASCII
+ * spaces are folded to a regular space so the target never contains a
+ * separator that looks like a space but can't be typed as one. ZWSP is kept —
+ * it is the NiDA layout's plain-Space output and a legitimate Khmer word
+ * separator.
+ */
 export function prepareTargetText(text: string): string {
   const singleLine = text
     .replace(/\r\n?/g, '\n')
+    .replace(/[\u200C\u200D]/g, '')
+    .replace(/[\u00A0\u1680\u2000-\u200A\u202F\u205F\u3000]/g, ' ')
     .replace(/[\t\n\f\v ]+/g, ' ')
     .trim();
   return normalizeKhmerTargetText(singleLine);

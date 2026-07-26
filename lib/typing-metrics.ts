@@ -20,7 +20,9 @@ export interface ComputeStatsOptions {
 }
 
 export function calculateGPM(correctGraphemes: number, durationMs: number): number {
-  if (durationMs === 0) return 0;
+  // Sub-millisecond, zero, negative, and non-finite durations are clock
+  // anomalies, not measurements; a rate derived from them is meaningless.
+  if (!Number.isFinite(durationMs) || durationMs < 1) return 0;
   return Math.round((correctGraphemes * MS_PER_MINUTE) / durationMs);
 }
 
@@ -70,11 +72,20 @@ export function nextGpmSample(
   state: GpmSampleState,
 ): GpmSampleResult {
   const windowIndex = Math.floor(elapsedMs / GPM_SAMPLE_WINDOW_MS);
-  if (windowIndex <= state.lastWindowIndex) {
+  if (!Number.isFinite(elapsedMs) || windowIndex <= state.lastWindowIndex) {
     return { sampled: false, windowGpm: 0, state };
   }
-  const windowCorrect = currentCorrect - state.lastWindowCorrect;
-  const windowGpm = Math.round((windowCorrect * MS_PER_MINUTE) / GPM_SAMPLE_WINDOW_MS);
+  // Browsers throttle timers in hidden tabs, so several windows may elapse
+  // between ticks; average over the true span or the sample inflates by the
+  // number of skipped windows. Backspacing can shrink the correct count below
+  // the previous baseline — a rate is never negative, but the *unclamped*
+  // count still becomes the next baseline so the following window measures
+  // from the reduced position.
+  const windowsElapsed = windowIndex - state.lastWindowIndex;
+  const windowCorrect = Math.max(0, currentCorrect - state.lastWindowCorrect);
+  const windowGpm = Math.round(
+    (windowCorrect * MS_PER_MINUTE) / (windowsElapsed * GPM_SAMPLE_WINDOW_MS),
+  );
   return {
     sampled: true,
     windowGpm,
@@ -94,7 +105,9 @@ function clamp(value: number, min: number, max: number): number {
 export function calculateConsistency(gpmSamples: number[]): number {
   if (gpmSamples.length < 2) return 100;
   const mean = gpmSamples.reduce((sum, v) => sum + v, 0) / gpmSamples.length;
-  if (mean === 0) return 100;
+  // A zero or negative mean means no sustained typing happened; calling that
+  // perfectly consistent would reward idle or corrupted sample sets.
+  if (mean <= 0) return 0;
   const variance =
     gpmSamples.reduce((sum, v) => sum + (v - mean) ** 2, 0) / gpmSamples.length;
   const cv = Math.sqrt(variance) / mean;
@@ -127,18 +140,24 @@ export function computeStats(
     }
   }
 
-  if (options.finalized) {
-    incorrectGraphemes += typingGraphemes;
-    if (options.countPendingAsMissed) {
-      incorrectGraphemes += pendingGraphemes;
-    }
+  // On an early stop (manual finish in non-time modes) both the in-progress
+  // cluster and everything untyped count as missed. When the clock ends a
+  // time-mode run, neither does: a cluster mid-composition at the buzzer is
+  // no more a mistake than the text the user never reached.
+  if (options.finalized && options.countPendingAsMissed) {
+    incorrectGraphemes += typingGraphemes + pendingGraphemes;
   }
 
   const totalGraphemes = correctGraphemes + incorrectGraphemes + extraGraphemes;
   const mistakes = incorrectGraphemes + extraGraphemes;
   const gpm = calculateGPM(correctGraphemes, durationMs);
   const wpm = calculateWPM(gpm);
-  const accuracy = calculateAccuracy(correctGraphemes, totalGraphemes);
+  // A finalized run with nothing attempted is 0% accurate, not 100%; the
+  // 100%-at-zero convention exists only for the live idle display.
+  const accuracy =
+    options.finalized && totalGraphemes === 0
+      ? 0
+      : calculateAccuracy(correctGraphemes, totalGraphemes);
   const consistency = calculateConsistency(gpmSamples);
 
   return {

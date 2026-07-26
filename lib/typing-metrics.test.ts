@@ -48,7 +48,7 @@ test('computeStats aggregates comparison statuses', () => {
   assert.equal(stats.gpm, 1);
 });
 
-test('computeStats finalized folds typing into incorrect', () => {
+test('computeStats leaves an in-progress cluster unscored at the time-mode buzzer', () => {
   const comparisons: GraphemeComparison[] = [
     { target: 'ខ្ញុំ', typed: 'ខ្ញ', status: 'typing' },
   ];
@@ -57,8 +57,25 @@ test('computeStats finalized folds typing into incorrect', () => {
 
   assert.equal(live.totalGraphemes, 0);
   assert.equal(live.accuracy, 100);
-  assert.equal(final.totalGraphemes, 1);
+  // Mid-composition at the buzzer is no more a mistake than untyped text;
+  // with nothing attempted the finalized run scores 0, not 100.
+  assert.equal(final.totalGraphemes, 0);
   assert.equal(final.accuracy, 0);
+});
+
+test('computeStats counts an in-progress cluster as missed on an early finish', () => {
+  const comparisons: GraphemeComparison[] = [
+    { target: 'ក', typed: 'ក', status: 'correct' },
+    { target: 'ខ្ញុំ', typed: 'ខ្ញ', status: 'typing' },
+  ];
+  const final = computeStats(comparisons, 10000, [], {
+    finalized: true,
+    countPendingAsMissed: true,
+  });
+
+  assert.equal(final.correctGraphemes, 1);
+  assert.equal(final.incorrectGraphemes, 1);
+  assert.equal(final.accuracy, 50);
 });
 
 test('computeStats countPendingAsMissed adds pending to incorrect when finalized', () => {
@@ -129,4 +146,54 @@ test('a full session of samples contains no leading zero artifact', () => {
   // Windows 0 and 1 complete within 12s => exactly 2 samples, both non-zero.
   assert.equal(samples.length, 2);
   assert.ok(samples.every((s) => s > 0), `expected all samples > 0, got ${samples}`);
+});
+
+// --- metrics v3 guards ---
+
+test('nextGpmSample averages over skipped windows instead of inflating', () => {
+  // A hidden tab throttles the 100ms tick; three windows elapse before the
+  // next tick. 30 correct over 15s is 120 GPM, not 360.
+  const result = nextGpmSample(3 * GPM_SAMPLE_WINDOW_MS, 30, INITIAL_GPM_SAMPLE_STATE);
+  assert.equal(result.sampled, true);
+  assert.equal(result.windowGpm, 120);
+  assert.equal(result.state.lastWindowIndex, 3);
+  assert.equal(result.state.lastWindowCorrect, 30);
+});
+
+test('nextGpmSample clamps a shrinking correct count to a zero sample', () => {
+  const first = nextGpmSample(GPM_SAMPLE_WINDOW_MS, 10, INITIAL_GPM_SAMPLE_STATE);
+  assert.equal(first.sampled, true);
+  // Backspacing dropped the correct count below the baseline.
+  const second = nextGpmSample(2 * GPM_SAMPLE_WINDOW_MS, 4, first.state);
+  assert.equal(second.sampled, true);
+  assert.equal(second.windowGpm, 0);
+  // The unclamped count becomes the next baseline so recovery is measured
+  // from the reduced position.
+  assert.equal(second.state.lastWindowCorrect, 4);
+});
+
+test('calculateConsistency returns 0 for zero or negative means', () => {
+  assert.equal(calculateConsistency([0, 0]), 0);
+  assert.equal(calculateConsistency([0, 0, 0]), 0);
+  assert.equal(calculateConsistency([-5, 5]), 0);
+  assert.equal(calculateConsistency([-120, -12]), 0);
+});
+
+test('calculateGPM rejects sub-millisecond, negative, and non-finite durations', () => {
+  assert.equal(calculateGPM(10, -5), 0);
+  assert.equal(calculateGPM(3, 0.4), 0);
+  assert.equal(calculateGPM(10, Number.NaN), 0);
+  assert.equal(calculateGPM(10, Number.POSITIVE_INFINITY), 0);
+});
+
+test('computeStats scores a finalized run with nothing attempted as 0% accurate', () => {
+  const comparisons: GraphemeComparison[] = [
+    { target: 'ក', typed: null, status: 'pending' },
+    { target: 'ខ', typed: null, status: 'pending' },
+  ];
+  const live = computeStats(comparisons, 60000, []);
+  const final = computeStats(comparisons, 60000, [], { finalized: true });
+  assert.equal(live.accuracy, 100);
+  assert.equal(final.accuracy, 0);
+  assert.equal(final.gpm, 0);
 });

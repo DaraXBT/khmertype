@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { CorpusEntry, CorpusManifest } from './corpus-metadata.ts';
+import { CURRENT_METRICS_VERSION } from './metrics-version.ts';
 
 export const REQUIRED_NIDA_SCENARIOS = [
   'time-60',
@@ -54,7 +55,7 @@ export interface NidaReviewFinding {
 export interface NidaUsabilityEvidence {
   schemaVersion: 1;
   appVersion: string;
-  metricsVersion: 2;
+  metricsVersion: typeof CURRENT_METRICS_VERSION;
   reviewerId: string;
   role: 'nida-usability';
   reviewedAt: string;
@@ -262,8 +263,10 @@ function validateUsabilityReview(input: ReleaseReadinessInput, blockers: string[
   if (evidence.schemaVersion !== 1 || evidence.role !== 'nida-usability') {
     blockers.push('NiDA usability evidence schema or role is invalid.');
   }
-  if (evidence.metricsVersion !== 2) {
-    blockers.push('NiDA usability evidence must cover metrics version 2.');
+  if (evidence.metricsVersion !== CURRENT_METRICS_VERSION) {
+    blockers.push(
+      `NiDA usability evidence must cover metrics version ${CURRENT_METRICS_VERSION}.`,
+    );
   }
   if (!isIsoDate(evidence.reviewedAt)) {
     blockers.push('NiDA usability evidence review date is invalid.');
