@@ -181,6 +181,27 @@
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--caret) 22%, transparent);
 }
 
+/* Physical key press mirror: light up instantly, fade out through the
+   key's normal transition once released. */
+.keyboard-key-pressed,
+.keyboard-key-highlighted.keyboard-key-pressed {
+  transition: none;
+  border-color: var(--caret);
+  background: color-mix(in srgb, var(--caret) 82%, var(--bg-card));
+  color: var(--bg-primary);
+}
+
+/* Error tier outranks the press tint: the cluster this key completed (or
+   the strict-mode rejection it caused) was wrong. */
+.keyboard-key-error,
+.keyboard-key-pressed.keyboard-key-error,
+.keyboard-key-highlighted.keyboard-key-error {
+  transition: none;
+  border-color: var(--text-incorrect);
+  background: color-mix(in srgb, var(--text-incorrect) 78%, var(--bg-card));
+  color: var(--bg-primary);
+}
+
 .key-base-char {
   font-size: 0.82rem;
   line-height: 1;

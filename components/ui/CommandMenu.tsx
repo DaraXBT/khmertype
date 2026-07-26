@@ -1,12 +1,15 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { applyTheme, DEFAULT_SETTINGS } from '@/lib/themes';
 
 interface CommandMenuItem {
   id: string;
   label: string;
   shortcut?: string;
   group?: string;
+  /** When set, highlighting this item live-previews the theme (monkeytype-style). */
+  previewTheme?: string;
   action: () => void;
 }
 
@@ -40,6 +43,40 @@ export default function CommandMenu({ open, onClose, items }: CommandMenuProps) 
 
   const flatItems = filteredItems;
   const activeId = flatItems[selectedIndex]?.id;
+  // The theme in effect before a preview started; null = not previewing.
+  const [previewBase, setPreviewBase] = useState<string | null>(null);
+
+  // Live-preview themes as the selection moves across theme entries; moving
+  // to a non-theme entry (or filtering them away) restores the real theme.
+  useEffect(() => {
+    if (!open) return;
+    const theme = flatItems[selectedIndex]?.previewTheme;
+    if (theme) {
+      // Trailing debounce: skating across several themes applies only the
+      // last one (monkeytype previews after 250ms too).
+      const timer = window.setTimeout(() => {
+        // Capture the baseline BEFORE applying — the attribute read must not
+        // see the preview itself.
+        const current =
+          document.documentElement.getAttribute('data-theme') ?? DEFAULT_SETTINGS.theme;
+        setPreviewBase((base) => base ?? current);
+        applyTheme(theme);
+      }, 250);
+      return () => window.clearTimeout(timer);
+    }
+    if (previewBase !== null) {
+      applyTheme(previewBase);
+      setPreviewBase(null);
+    }
+  }, [open, flatItems, selectedIndex, previewBase]);
+
+  // Closing without committing (Esc, backdrop) rolls the preview back.
+  useEffect(() => {
+    if (!open && previewBase !== null) {
+      applyTheme(previewBase);
+      setPreviewBase(null);
+    }
+  }, [open, previewBase]);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -71,10 +108,13 @@ export default function CommandMenu({ open, onClose, items }: CommandMenuProps) 
     return () => dialog.removeEventListener('close', handleClose);
   }, [onClose]);
 
-  function runItem(item: CommandMenuItem) {
+  const runItem = useCallback((item: CommandMenuItem) => {
+    // Committing a previewed theme: drop the baseline so the close-restore
+    // does not clobber the choice the action is about to persist.
+    if (item.previewTheme) setPreviewBase(null);
     item.action();
     onClose();
-  }
+  }, [onClose]);
 
   function handleKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
     if (e.key === 'Escape') {

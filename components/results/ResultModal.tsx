@@ -6,7 +6,7 @@ import type { TypingStats, TestMode } from '@/types/typing';
 import type { GraphemeReplayEntry } from '@/types/results';
 import ResultCard from './ResultCard';
 import ResultReplay from './ResultReplay';
-import GpmSparkline from './GpmSparkline';
+import GpmChart from './GpmChart';
 
 interface ResultModalProps {
   open: boolean;
@@ -16,6 +16,8 @@ interface ResultModalProps {
   rawInput?: string;
   gpmSamples?: number[];
   isPersonalBest?: boolean;
+  /** The personal best before this result, for the PB reference line. */
+  previousBestGpm?: number;
   onRetry: () => void;
   onNewTest: () => void;
   onClose: () => void;
@@ -29,6 +31,7 @@ export default function ResultModal({
   rawInput,
   gpmSamples,
   isPersonalBest,
+  previousBestGpm,
   onRetry,
   onNewTest,
   onClose,
@@ -120,13 +123,19 @@ export default function ResultModal({
           </button>
         </div>
 
-        <ResultCard stats={resultStats} mode={mode} isPersonalBest={isPersonalBest} />
+        <ResultCard
+          key={`${resultStats.duration}-${resultStats.totalGraphemes}-${resultStats.gpm}-${resultStats.accuracy}`}
+          stats={resultStats}
+          mode={mode}
+          isPersonalBest={isPersonalBest}
+        />
 
         {gpmSamples && gpmSamples.length >= 2 && (
-          <GpmSparkline
+          <GpmChart
             samples={gpmSamples}
             peakGpm={Math.max(...gpmSamples)}
             consistency={resultStats.consistency}
+            previousBestGpm={previousBestGpm}
           />
         )}
 

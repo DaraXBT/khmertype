@@ -97,6 +97,8 @@ export default function TypingTest({
   const [showLayoutHelp, setShowLayoutHelp] = useState(false);
   const [composing, setComposing] = useState(false);
   const [highlightedKeys, setHighlightedKeys] = useState<Set<string>>(new Set());
+  // Bumped on every reset so the words area replays its fade-in.
+  const [restartEpoch, setRestartEpoch] = useState(0);
 
   const hiddenInputRef = useRef<HTMLTextAreaElement>(null);
   const rawInputRef = useRef('');
@@ -234,6 +236,7 @@ export default function TypingTest({
     latinStreakRef.current = 0;
     setLayoutMismatch(false);
     setShowLayoutHelp(false);
+    setRestartEpoch((epoch) => epoch + 1);
     if (nextTarget !== undefined) {
       setTargetText(nextTarget);
     }
@@ -411,11 +414,15 @@ export default function TypingTest({
 
       if (settings.strictMode && isAddition && hasError) {
         syncTextareaValue(previousValue);
+        // Rejected input never turns a grapheme red, so the on-screen
+        // keyboard is the only place the mistake can be shown.
+        window.dispatchEvent(new CustomEvent('khmertype:cluster-error'));
         return;
       }
 
       if (shouldRejectStopOnError(settings.stopOnError, lastComparisonsRef.current, nextComparisons)) {
         syncTextareaValue(previousValue);
+        window.dispatchEvent(new CustomEvent('khmertype:cluster-error'));
         return;
       }
 
@@ -430,6 +437,18 @@ export default function TypingTest({
         else if (correctCount > prevCorrectCountRef.current) playKeystrokeSound('correct');
       }
       prevCorrectCountRef.current = correctCount;
+
+      if (isAddition) {
+        const errorCount = nextComparisons.filter(
+          (c) => c.status === 'incorrect' || c.status === 'extra',
+        ).length;
+        const prevErrorCount = lastComparisonsRef.current.filter(
+          (c) => c.status === 'incorrect' || c.status === 'extra',
+        ).length;
+        if (errorCount > prevErrorCount) {
+          window.dispatchEvent(new CustomEvent('khmertype:cluster-error'));
+        }
+      }
 
       rawInputRef.current = value;
       lastComparisonsRef.current = nextComparisons;
@@ -584,6 +603,7 @@ export default function TypingTest({
               'typing-surface',
               status === 'complete' && 'typing-surface-complete',
             )}
+            data-out-of-focus={outOfFocus ? 'true' : 'false'}
           >
             <OutOfFocusWarning visible={outOfFocus} onRefocus={refocus} />
 
@@ -598,6 +618,7 @@ export default function TypingTest({
               indicateTypos={settings.indicateTypos}
               paceCaret={settings.paceCaret && status === 'typing'}
               paceIndex={paceIndex}
+              restartEpoch={restartEpoch}
             />
 
             <textarea

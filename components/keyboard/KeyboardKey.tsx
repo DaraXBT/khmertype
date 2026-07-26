@@ -31,6 +31,7 @@ export default function KeyboardKey({
         highlighted ? 'keyboard-key-highlighted' : '',
         wide ? 'keyboard-key-wide' : '',
       ].filter(Boolean).join(' ')}
+      data-key={keyName}
       aria-label={`Key ${keyName.toUpperCase()}${baseChar ? ': ' + baseChar : ''}`}
     >
       {shiftChar && (

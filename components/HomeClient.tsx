@@ -32,6 +32,8 @@ export default function HomeClient() {
   const [showCommand, setShowCommand] = useState(false);
   const [lastResult, setLastResult] = useState<TestCompletionData | null>(null);
   const [isPersonalBest, setIsPersonalBest] = useState(false);
+  // The best BEFORE this result saved — drawn as the PB reference line.
+  const [previousBestGpm, setPreviousBestGpm] = useState<number | null>(null);
 
   const returnFocus = useCallback(() => {
     window.setTimeout(() => focusTypingRef.current?.(), 0);
@@ -84,6 +86,7 @@ export default function HomeClient() {
 
     setLastResult(data);
     setIsPersonalBest(isPB);
+    setPreviousBestGpm(currentBest ? Math.round(currentBest.stats.gpm) : null);
     setShowResult(true);
   }, []);
 
@@ -115,10 +118,10 @@ export default function HomeClient() {
     },
     { id: 'view-history', label: 'View history', shortcut: 'H', group: 'View', action: () => setShowHistory(true) },
     { id: 'open-settings', label: 'Open settings', shortcut: 'S', group: 'Settings', action: () => setShowSettings(true) },
-    { id: 'theme-khmer-night', label: 'Theme: Night', group: 'Theme', action: () => updateSettings({ theme: 'khmer-night' }) },
-    { id: 'theme-lotus-light', label: 'Theme: Lotus', group: 'Theme', action: () => updateSettings({ theme: 'lotus-light' }) },
-    { id: 'theme-angkor-stone', label: 'Theme: Stone', group: 'Theme', action: () => updateSettings({ theme: 'angkor-stone' }) },
-    { id: 'theme-mekong-blue', label: 'Theme: Mekong', group: 'Theme', action: () => updateSettings({ theme: 'mekong-blue' }) },
+    { id: 'theme-khmer-night', label: 'Theme: Night', group: 'Theme', previewTheme: 'khmer-night', action: () => updateSettings({ theme: 'khmer-night' }) },
+    { id: 'theme-lotus-light', label: 'Theme: Lotus', group: 'Theme', previewTheme: 'lotus-light', action: () => updateSettings({ theme: 'lotus-light' }) },
+    { id: 'theme-angkor-stone', label: 'Theme: Stone', group: 'Theme', previewTheme: 'angkor-stone', action: () => updateSettings({ theme: 'angkor-stone' }) },
+    { id: 'theme-mekong-blue', label: 'Theme: Mekong', group: 'Theme', previewTheme: 'mekong-blue', action: () => updateSettings({ theme: 'mekong-blue' }) },
   ], [resetTest, updateSettings, settings.blindMode, settings.stopOnError, settings.showTimerBar]);
 
   return (
@@ -184,6 +187,7 @@ export default function HomeClient() {
           rawInput={lastResult?.rawInput}
           gpmSamples={lastResult?.gpmSamples}
           isPersonalBest={isPersonalBest}
+          previousBestGpm={previousBestGpm ?? undefined}
           onRetry={() => { setShowResult(false); testControlsRef.current?.retryTest(); }}
           onNewTest={() => { setShowResult(false); testControlsRef.current?.newTest(); }}
           onClose={() => { setShowResult(false); returnFocus(); }}

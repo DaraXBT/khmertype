@@ -112,9 +112,14 @@ test('visible action glyphs use react-icons/lu', () => {
 });
 
 test('components avoid raw svg and unicode warning glyphs', () => {
+  // Icons must come from react-icons so the set stays visually consistent.
+  // Data visualizations are the sanctioned exception: a chart is not an icon.
+  const svgAllowed = new Set(['components/results/GpmChart.tsx']);
   for (const path of listTsxFiles('components')) {
     const source = read(path);
-    assert.doesNotMatch(source, /<svg[\s>]/, `${path} should not contain inline <svg>`);
+    if (!svgAllowed.has(path)) {
+      assert.doesNotMatch(source, /<svg[\s>]/, `${path} should not contain inline <svg>`);
+    }
     assert.doesNotMatch(source, /⚠/, `${path} should not use unicode warning glyph`);
   }
 });

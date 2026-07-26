@@ -122,18 +122,94 @@
   overflow: hidden;
   cursor: text;
   user-select: none;
+  animation: words-fade-in 0.22s ease;
+}
+
+@keyframes words-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.18rem);
+  }
+}
+
+/* Typing area loses focus mid-test: soften the words behind the refocus
+   prompt instead of leaving them crisply readable (monkeytype-style).
+   The transition lives on the blurred state only, so the blur eases in
+   but refocus recovers instantly. */
+.typing-surface[data-out-of-focus="true"] .typing-scroll {
+  filter: blur(4px);
+  opacity: 0.45;
+  transition:
+    filter 0.25s ease,
+    opacity 0.25s ease;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .typing-scroll {
     scroll-behavior: auto;
+    animation: none;
   }
 }
 
 .typing-line {
   position: relative;
+  /* Stacking context so the block caret can layer beneath the glyphs. */
+  z-index: 0;
   padding-inline: 0.08em;
   letter-spacing: 0;
+}
+
+/* ── Caret ──────────────────────────────────────────────────────────────
+   A single absolutely-positioned element that glides to the current
+   grapheme via a transform transition (monkeytype-style). Position and
+   size are written imperatively from measured cluster rects — Khmer
+   clusters vary in width, so the block/underline carets stretch to fit. */
+
+.typing-caret {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  background: var(--caret);
+  border-radius: 999px;
+  will-change: transform;
+}
+
+.typing-caret[data-style="block"] {
+  border-radius: 4px;
+  opacity: 0.28;
+  z-index: -1;
+}
+
+.typing-caret[data-smooth="true"] {
+  transition:
+    transform 0.11s cubic-bezier(0.22, 0.68, 0.4, 1),
+    width 0.11s ease,
+    height 0.11s ease;
+}
+
+.typing-caret[data-hidden="true"] {
+  visibility: hidden;
+}
+
+/* Solid while travelling; blinking resumes only when the typist pauses. */
+.typing-caret[data-active="true"] {
+  animation: none;
+}
+
+.typing-caret-pace {
+  background: var(--caret-pace);
+  opacity: 0.55;
+}
+
+.typing-caret-pace[data-style="block"] {
+  opacity: 0.3;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .typing-caret {
+    transition: none;
+  }
 }
 
 .restart-row {

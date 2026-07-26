@@ -17,6 +17,41 @@ dialog::backdrop {
   backdrop-filter: blur(8px);
 }
 
+/* Entrance animations: the [open] attribute is toggled on every showModal(),
+   so these replay per open. Closing stays instant on purpose. */
+dialog[open] {
+  animation: dialog-in 0.18s cubic-bezier(0.2, 0.8, 0.3, 1.08);
+}
+
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.5rem) scale(0.98);
+  }
+}
+
+dialog[open]::backdrop {
+  animation: backdrop-in 0.18s ease;
+}
+
+@keyframes backdrop-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* The settings drawer is right-anchored; slide it in from its own edge. */
+dialog.settings-dialog[open] {
+  animation: drawer-in 0.22s cubic-bezier(0.2, 0.8, 0.25, 1);
+}
+
+@keyframes drawer-in {
+  from {
+    opacity: 0;
+    transform: translateX(1.25rem);
+  }
+}
+
 :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;

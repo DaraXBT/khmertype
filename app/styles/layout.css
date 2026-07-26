@@ -122,6 +122,42 @@
   line-height: 1.2;
 }
 
+/* ── Focus mode ─────────────────────────────────────────────────────────
+   While a test is running, everything that is not the words fades away so
+   only the typing remains (monkeytype's signature focus behavior). The
+   restart button's data-state is the one reliable DOM signal for "typing".
+   Elements keep pointer-events; hovering any faded region brings it back. */
+
+.app-header,
+.footer-hints,
+.typing-control-bar {
+  transition: opacity 0.25s ease;
+}
+
+.app-shell:has(.restart-button[data-state="typing"]) .app-header,
+.app-shell:has(.restart-button[data-state="typing"]) .footer-hints {
+  opacity: 0;
+}
+
+/* Stacks multiplicatively with .typing-control-bar-disabled (0.45):
+   0.45 × 0.28 ≈ 0.13 effective — near-invisible but recoverable. */
+.app-shell:has(.restart-button[data-state="typing"]) .typing-control-bar {
+  opacity: 0.28;
+}
+
+.app-shell:has(.restart-button[data-state="typing"]) .app-header:hover,
+.app-shell:has(.restart-button[data-state="typing"]) .footer-hints:hover {
+  opacity: 1;
+}
+
+/* Touch devices cannot hover to rediscover hidden chrome; keep a trace. */
+@media (pointer: coarse) {
+  .app-shell:has(.restart-button[data-state="typing"]) .app-header,
+  .app-shell:has(.restart-button[data-state="typing"]) .footer-hints {
+    opacity: 0.3;
+  }
+}
+
 /* Comfortable touch targets on coarse pointers only — desktop keeps the
    compact aesthetic. 2.75rem = 44px. */
 @media (pointer: coarse) {
