@@ -2,6 +2,13 @@
   "name": "khmertype",
   "version": "0.1.0",
   "private": true,
+  "description": "Khmer-first typing test with deterministic Unicode grapheme scoring, NiDA keyboard guidance, and targeted weakness drills",
+  "homepage": "https://khmertype.vercel.app",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/DaraXBT/khmertype.git"
+  },
+  "license": "MIT",
   "engines": {
     "node": ">=22"
   },
