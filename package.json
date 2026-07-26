@@ -18,6 +18,7 @@
     "test": "node --import tsx --test lib/*.test.ts",
     "test:coverage": "node --experimental-test-coverage --test-coverage-exclude='**/*.test.ts' --test-coverage-lines=80 --test-coverage-branches=80 --test-coverage-functions=80 --import tsx --test lib/*.test.ts",
     "typecheck": "tsc --noEmit --pretty false",
+    "lint": "eslint .",
     "check:corpus": "node --import tsx --test lib/corpus.test.ts scripts/audit-coeng-orthography.mjs",
     "check:accuracy": "node --import tsx --test scripts/audit-accuracy.mjs",
     "check:bundle": "node scripts/verify-runtime-assets.mjs",
@@ -45,8 +46,11 @@
     "@types/node": "^20",
     "@types/react": "^19.2.17",
     "@types/react-dom": "^19.2.3",
+    "eslint": "^10.8.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
     "tailwindcss": "^4.3.3",
     "tsx": "^4.23.1",
-    "typescript": "^5"
+    "typescript": "^5",
+    "typescript-eslint": "^8.65.0"
   }
 }

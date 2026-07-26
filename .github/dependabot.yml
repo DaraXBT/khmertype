@@ -9,5 +9,15 @@ updates:
       timezone: Asia/Phnom_Penh
     open-pull-requests-limit: 5
     ignore:
+      # Exact-pinned on purpose: their Unicode data defines score semantics,
+      # so any bump requires a deliberate metrics-version decision. Watch
+      # their advisories manually.
       - dependency-name: unicode-segmenter
       - dependency-name: khmer-normalizer
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "02:00"
+      timezone: Asia/Phnom_Penh

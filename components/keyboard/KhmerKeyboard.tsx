@@ -1,6 +1,6 @@
 'use client';
 
-import { KEYBOARD_ROWS, KEY_CHARS, KeyModifier } from '@/lib/khmer-keymap';
+import { KEYBOARD_ROWS, KEY_CHARS } from '@/lib/khmer-keymap';
 import KeyboardKey from './KeyboardKey';
 
 interface KhmerKeyboardProps {

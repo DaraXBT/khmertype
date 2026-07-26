@@ -8,7 +8,6 @@ import TypingTest, { type TypingTestControls } from '@/components/typing/TypingT
 import ErrorBoundary from '@/components/ErrorBoundary';
 import { storage } from '@/lib/storage';
 import { generateId } from '@/lib/utils';
-import type { TestMode } from '@/types/typing';
 import type { SavedResult, TestCompletionData } from '@/types/results';
 
 const ResultModal = dynamic(() => import('@/components/results/ResultModal'), { ssr: false });

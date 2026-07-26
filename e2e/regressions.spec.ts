@@ -1,0 +1,92 @@
+import { expect, test } from '@playwright/test';
+import { collectPageFailures, setTypingInput } from './helpers';
+
+async function startCustomTest(page: import('@playwright/test').Page, text: string) {
+  await page.getByRole('tab', { name: 'custom', exact: true }).click();
+  const customInput = page.getByRole('textbox', { name: 'Khmer text input' });
+  await customInput.fill(text);
+  await page.getByRole('button', { name: 'Start Test' }).click();
+}
+
+test('an in-progress final cluster does not finish the test', async ({ page }) => {
+  const failures = collectPageFailures(page);
+  await page.goto('/', { waitUntil: 'networkidle' });
+
+  // Target ends in the multi-codepoint cluster ស្តាំ. Typing its first
+  // codepoint used to satisfy the old count-based completion check.
+  await startCustomTest(page, 'ក ស្តាំ');
+  await setTypingInput(page, 'ក ស');
+
+  await expect(page.locator('.typing-line [data-status="typing"]')).toHaveCount(1);
+  const results = page.getByRole('dialog', { name: 'Typing results' });
+  await expect(results).not.toBeVisible();
+
+  await setTypingInput(page, 'ក ស្តាំ');
+  await expect(results).toBeVisible();
+  await expect(results.getByText('100%', { exact: true }).first()).toBeVisible();
+  expect(failures).toEqual([]);
+});
+
+test('Ctrl+Enter finishes a custom test before the end', async ({ page }) => {
+  const failures = collectPageFailures(page);
+  await page.goto('/', { waitUntil: 'networkidle' });
+
+  await startCustomTest(page, 'កខ គឃ');
+  await setTypingInput(page, 'កខ');
+
+  await page.locator('textarea[aria-label="Typing input"]').press('Control+Enter');
+  await expect(page.getByRole('dialog', { name: 'Typing results' })).toBeVisible();
+  expect(failures).toEqual([]);
+});
+
+test('Retry reruns the same custom text instead of destroying it', async ({ page }) => {
+  const failures = collectPageFailures(page);
+  await page.goto('/', { waitUntil: 'networkidle' });
+
+  await startCustomTest(page, 'កខ');
+  await setTypingInput(page, 'កខ');
+
+  const results = page.getByRole('dialog', { name: 'Typing results' });
+  await expect(results).toBeVisible();
+  await results.getByRole('button', { name: 'Retry' }).click();
+  await expect(results).not.toBeVisible();
+
+  // Same two clusters are back, reset to pending — not the paste form and
+  // not freshly loaded text.
+  const clusters = page.locator('.typing-line [data-status]');
+  await expect(clusters).toHaveCount(2);
+  await expect(clusters.first()).toHaveText('ក');
+  await expect(page.locator('.typing-line [data-status="pending"]')).toHaveCount(2);
+  await expect(page.getByRole('textbox', { name: 'Khmer text input' })).toHaveCount(0);
+
+  await setTypingInput(page, 'កខ');
+  await expect(results).toBeVisible();
+  expect(failures).toEqual([]);
+});
+
+test('theme and settings survive keyboard activation and reload', async ({ page }) => {
+  const failures = collectPageFailures(page);
+  await page.goto('/', { waitUntil: 'networkidle' });
+
+  await page.getByRole('button', { name: 'Open settings' }).click();
+  const settings = page.getByRole('dialog', { name: 'Settings' });
+  await expect(settings).toBeVisible();
+
+  await settings.getByRole('button', { name: 'Light' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'lotus-light');
+
+  // Keyboard activation emits a click with detail 0 / clientX 0; the panel
+  // used to treat that as a backdrop click and close itself.
+  const timerBarToggle = page.getByLabel('Timer bar');
+  await timerBarToggle.focus();
+  await page.keyboard.press('Space');
+  await expect(settings).toBeVisible();
+  await expect(timerBarToggle).toBeChecked();
+
+  await page.reload({ waitUntil: 'networkidle' });
+  // The pre-hydration bootstrap must re-apply the persisted theme.
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'lotus-light');
+  await page.getByRole('button', { name: 'Open settings' }).click();
+  await expect(page.getByLabel('Timer bar')).toBeChecked();
+  expect(failures).toEqual([]);
+});

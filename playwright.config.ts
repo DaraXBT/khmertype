@@ -23,7 +23,7 @@ export default defineConfig({
   projects: [
     {
       name: 'desktop-chromium',
-      testMatch: /(?:core|desktop)\.spec\.ts/,
+      testMatch: /(?:core|desktop|regressions)\.spec\.ts/,
       use: {
         ...devices['Desktop Chrome'],
         viewport: { width: 1440, height: 1000 },
