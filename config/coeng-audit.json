@@ -1,0 +1,19 @@
+{
+  "source": "https://github.com/seanghay/khmer-coeng-tada-corrector",
+  "commit": "033f214ce275838c74e282d37ac890e78eed612f",
+  "artifacts": [
+    {
+      "path": "scripts/vendor/coengtada/ctda.js",
+      "sha256": "cec55d6f66a184a6923a231f327db61967a87c1dd693f35d2e01793e26e0fe07"
+    },
+    {
+      "path": "scripts/vendor/coengtada/ctda.wasm",
+      "sha256": "5ebdbe8a5506a30003ecad8475d8d9a430a4cbf1ac03814676dcda3582985c73"
+    },
+    {
+      "path": "scripts/vendor/coengtada/LICENSE",
+      "sha256": "70c733d9ffcb1373671d504205aec2746eaaa17f00d830da482d34ebfed8247b"
+    }
+  ],
+  "exceptions": []
+}

@@ -1,0 +1,13 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "02:00"
+      timezone: Asia/Phnom_Penh
+    open-pull-requests-limit: 5
+    ignore:
+      - dependency-name: unicode-segmenter
+      - dependency-name: khmer-normalizer

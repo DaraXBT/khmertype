@@ -1,0 +1,563 @@
+'use client';
+
+import {
+  useState,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+} from 'react';
+import dynamic from 'next/dynamic';
+import { TestStatus, TestMode, TimeOption, LengthOption } from '@/types/typing';
+import { UserSettings, PracticeWordCount, PracticeCategory } from '@/types/settings';
+import type { TestCompletionData } from '@/types/results';
+import {
+  compareKhmerInput,
+  prepareTargetText,
+  segmentKhmerTargetText,
+  segmentKhmerText,
+} from '@/lib/khmer-segmenter';
+import { computeStats } from '@/lib/typing-metrics';
+import { getInitialText, preloadTextModules, type TextOptions } from '@/lib/load-text';
+import { playKeystrokeSound } from '@/lib/sound';
+import {
+  shouldRejectStopOnError,
+  buildReplayFromComparisons,
+  computePaceIndex,
+  resolveFinalDurationMs,
+} from '@/lib/typing-engine';
+import { useTypingTimer } from '@/hooks/useTypingTimer';
+import { useTypingFocus } from '@/hooks/useTypingFocus';
+import { LuRefreshCw } from 'react-icons/lu';
+import { formatCountdown, formatTime, cn } from '@/lib/utils';
+import { TypingDisplay } from './TypingDisplay';
+import StatsBar from './StatsBar';
+import TimerBar from './TimerBar';
+import OutOfFocusWarning from './OutOfFocusWarning';
+import ModeSelector from './ModeSelector';
+import CustomTextInput from './CustomTextInput';
+import KeyboardAlert from './KeyboardAlert';
+import { CURRENT_METRICS_VERSION } from '@/lib/metrics-version';
+
+const KhmerKeyboard = dynamic(
+  () => import('@/components/keyboard/KhmerKeyboard'),
+  { ssr: false },
+);
+
+const KeystrokeHint = dynamic(
+  () => import('./KeystrokeHint'),
+  { ssr: false },
+);
+
+interface TypingTestProps {
+  settings: UserSettings;
+  onResult?: (data: TestCompletionData) => void;
+  onSettingsChange?: (partial: Partial<UserSettings>) => void;
+  onFocusReady?: (focus: () => void) => void;
+}
+
+export default function TypingTest({
+  settings,
+  onResult,
+  onSettingsChange,
+  onFocusReady,
+}: TypingTestProps) {
+  const [rawInput, setRawInput] = useState('');
+  const [status, setStatus] = useState<TestStatus>('idle');
+  const [startTime, setStartTime] = useState<number | null>(null);
+  const [endTime, setEndTime] = useState<number | null>(null);
+  const [mode, setMode] = useState<TestMode>(settings.testMode);
+  const [timeOption, setTimeOption] = useState<TimeOption>(settings.timeOption);
+  const [lengthOption, setLengthOption] = useState<LengthOption>(settings.lengthOption);
+  const [practiceWordCount, setPracticeWordCount] = useState<PracticeWordCount>(settings.practiceWordCount);
+  const [practiceCategory, setPracticeCategory] = useState<PracticeCategory>(settings.practiceCategory);
+  const [showCustomInput, setShowCustomInput] = useState(settings.testMode === 'custom');
+  const [targetText, setTargetText] = useState<string>('');
+  const [alertDismissed, setAlertDismissed] = useState(false);
+  const [composing, setComposing] = useState(false);
+  const [highlightedKeys, setHighlightedKeys] = useState<Set<string>>(new Set());
+
+  const hiddenInputRef = useRef<HTMLTextAreaElement>(null);
+  const rawInputRef = useRef('');
+  const comparisonsRef = useRef<ReturnType<typeof compareKhmerInput>>([]);
+  const textRequestRef = useRef(0);
+  const prevCorrectCountRef = useRef(0);
+
+  const textOptions = useMemo<TextOptions>(() => ({
+    lengthOption,
+    practiceWordCount,
+    practiceCategory,
+  }), [lengthOption, practiceWordCount, practiceCategory]);
+
+  const targetGraphemes = useMemo(() => segmentKhmerTargetText(targetText), [targetText]);
+  const inputGraphemes = useMemo(() => segmentKhmerText(rawInput), [rawInput]);
+  const comparisons = useMemo(
+    () => compareKhmerInput(targetGraphemes, inputGraphemes),
+    [targetGraphemes, inputGraphemes],
+  );
+  comparisonsRef.current = comparisons;
+
+  const currentIndex = inputGraphemes.length;
+
+  const handleTimeUp = useCallback(() => {
+    setEndTime(performance.now());
+    setStatus('complete');
+  }, []);
+
+  const { timerMs, gpmSamples, resetTimer } = useTypingTimer({
+    status,
+    startTime,
+    mode,
+    timeOption,
+    comparisonsRef,
+    onTimeUp: handleTimeUp,
+  });
+
+  const { outOfFocus, refocus } = useTypingFocus(hiddenInputRef, status);
+
+  const stats = useMemo(
+    () => computeStats(comparisons, timerMs, gpmSamples),
+    [comparisons, timerMs, gpmSamples],
+  );
+
+  const paceIndex = useMemo(
+    () => computePaceIndex(
+      timerMs,
+      gpmSamples,
+      stats.correctGraphemes,
+      targetGraphemes.length,
+    ),
+    [timerMs, gpmSamples, stats.correctGraphemes, targetGraphemes.length],
+  );
+
+  const typingIndex = useMemo(
+    () => comparisons.findIndex((c) => c.status === 'typing'),
+    [comparisons],
+  );
+  const currentTargetGrapheme = typingIndex >= 0
+    ? (targetGraphemes[typingIndex] ?? '')
+    : (targetGraphemes[currentIndex] ?? '');
+  const currentTypedPartial = typingIndex >= 0
+    ? (comparisons[typingIndex].typed ?? '')
+    : '';
+
+  const timerDisplay = useMemo(() => {
+    if (mode === 'time') {
+      return formatCountdown(Math.max(0, timeOption * 1000 - timerMs));
+    }
+    return formatTime(timerMs);
+  }, [mode, timeOption, timerMs]);
+
+  const timerProgress = mode === 'time' && timeOption > 0
+    ? Math.min(1, timerMs / (timeOption * 1000))
+    : 0;
+
+  const loadTargetText = useCallback(async (m: TestMode, options: TextOptions) => {
+    const requestId = ++textRequestRef.current;
+    const text = await getInitialText(m, options);
+    if (requestId === textRequestRef.current) {
+      setTargetText(text);
+    }
+  }, []);
+
+  const finishTest = useCallback(() => {
+    if (status !== 'typing' && status !== 'idle') return;
+    if (status === 'idle' && rawInput.length === 0) return;
+    if (status === 'idle') setStartTime(performance.now());
+    setEndTime(performance.now());
+    setStatus('complete');
+  }, [status, rawInput.length]);
+
+  const syncTextareaValue = useCallback((value: string) => {
+    const el = hiddenInputRef.current;
+    if (el && el.value !== value) {
+      el.value = value;
+    }
+  }, []);
+
+  useEffect(() => {
+    rawInputRef.current = rawInput;
+  }, [rawInput]);
+
+  const resetTypingState = useCallback((nextTarget?: string) => {
+    setRawInput('');
+    rawInputRef.current = '';
+    syncTextareaValue('');
+    setAlertDismissed(false);
+    setStatus('idle');
+    setStartTime(null);
+    setEndTime(null);
+    resetTimer();
+    prevCorrectCountRef.current = 0;
+    if (nextTarget !== undefined) {
+      setTargetText(nextTarget);
+    }
+    setTimeout(() => {
+      hiddenInputRef.current?.focus();
+    }, 0);
+  }, [resetTimer, syncTextareaValue]);
+
+  useEffect(() => {
+    onFocusReady?.(() => hiddenInputRef.current?.focus());
+  }, [onFocusReady]);
+
+  useEffect(() => {
+    preloadTextModules();
+    if (mode !== 'custom') {
+      void loadTargetText(mode, textOptions);
+    }
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (status !== 'idle') return;
+    setMode(settings.testMode);
+    setTimeOption(settings.timeOption);
+    setLengthOption(settings.lengthOption);
+    setPracticeWordCount(settings.practiceWordCount);
+    setPracticeCategory(settings.practiceCategory);
+    setShowCustomInput(settings.testMode === 'custom');
+    if (settings.testMode !== 'custom') {
+      void loadTargetText(settings.testMode, {
+        lengthOption: settings.lengthOption,
+        practiceWordCount: settings.practiceWordCount,
+        practiceCategory: settings.practiceCategory,
+      });
+    }
+  }, [
+    settings.testMode,
+    settings.timeOption,
+    settings.lengthOption,
+    settings.practiceWordCount,
+    settings.practiceCategory,
+    status,
+    loadTargetText,
+  ]);
+
+  useEffect(() => {
+    if (!settings.showKeyboard || status === 'complete') {
+      setHighlightedKeys(new Set());
+      return;
+    }
+
+    let cancelled = false;
+    void import('@/lib/khmer-keymap').then(({ clusterToKeySet }) => {
+      if (cancelled) return;
+      setHighlightedKeys(clusterToKeySet(currentTargetGrapheme, currentTypedPartial));
+    });
+
+    return () => { cancelled = true; };
+  }, [settings.showKeyboard, status, currentTargetGrapheme, currentTypedPartial]);
+
+  useEffect(() => {
+    if (status !== 'complete') return;
+    if (!startTime) return;
+
+    if (settings.soundEnabled) playKeystrokeSound('complete');
+
+    const duration = resolveFinalDurationMs(
+      mode,
+      timeOption * 1000,
+      startTime,
+      endTime,
+      timerMs,
+    );
+    const finalStats = computeStats(comparisons, duration, gpmSamples, {
+      finalized: true,
+      countPendingAsMissed: mode !== 'time',
+    });
+    onResult?.({
+      metricsVersion: CURRENT_METRICS_VERSION,
+      stats: finalStats,
+      mode,
+      text: targetText,
+      rawInput: rawInputRef.current,
+      replay: buildReplayFromComparisons(comparisons),
+      gpmSamples,
+    });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [status]);
+
+  const reset = useCallback(() => {
+    resetTypingState(mode === 'custom' ? targetText : undefined);
+    if (mode !== 'custom') {
+      void loadTargetText(mode, textOptions);
+    }
+  }, [mode, targetText, textOptions, resetTypingState, loadTargetText]);
+
+  const newTest = useCallback(() => {
+    resetTypingState(mode === 'custom' ? targetText : undefined);
+    if (mode !== 'custom') {
+      void loadTargetText(mode, textOptions);
+    }
+  }, [mode, targetText, textOptions, resetTypingState, loadTargetText]);
+
+  const tryComplete = useCallback(
+    (inputLength: number) => {
+      if (mode === 'time') return;
+      if (inputLength >= targetGraphemes.length && targetGraphemes.length > 0) {
+        setEndTime(performance.now());
+        setStatus('complete');
+      }
+    },
+    [mode, targetGraphemes.length],
+  );
+
+  const handleInput = useCallback(
+    (value: string) => {
+      if (status === 'complete') {
+        syncTextareaValue(rawInputRef.current);
+        return;
+      }
+
+      // Segment and compare exactly once per keystroke; both the strict-mode
+      // and stop-on-error gates reuse this single computation.
+      const segments = segmentKhmerText(value);
+      const nextComparisons = compareKhmerInput(targetGraphemes, segments);
+      const isAddition = value.length > rawInputRef.current.length;
+      const hasError = nextComparisons.some(
+        (c) => c.status === 'incorrect' || c.status === 'extra',
+      );
+
+      if (settings.strictMode && isAddition && hasError) {
+        syncTextareaValue(rawInputRef.current);
+        return;
+      }
+
+      if (shouldRejectStopOnError(settings.stopOnError, comparisons, nextComparisons)) {
+        syncTextareaValue(rawInputRef.current);
+        return;
+      }
+
+      if (status === 'idle' && value.length > 0) {
+        setStartTime(performance.now());
+        setStatus('typing');
+      }
+
+      if (settings.soundEnabled && isAddition) {
+        const correctCount = nextComparisons.filter((c) => c.status === 'correct').length;
+        if (hasError) playKeystrokeSound('incorrect');
+        else if (correctCount > prevCorrectCountRef.current) playKeystrokeSound('correct');
+        prevCorrectCountRef.current = correctCount;
+      }
+
+      rawInputRef.current = value;
+      setRawInput(value);
+      tryComplete(segments.length);
+    },
+    [status, settings.strictMode, settings.soundEnabled, settings.stopOnError, targetGraphemes, comparisons, tryComplete, syncTextareaValue],
+  );
+
+  const handleModeChange = useCallback(
+    (newMode: TestMode) => {
+      setMode(newMode);
+      setShowCustomInput(newMode === 'custom');
+      onSettingsChange?.({ testMode: newMode });
+      if (newMode !== 'custom') {
+        resetTypingState();
+        void loadTargetText(newMode, textOptions);
+      } else {
+        resetTypingState('');
+      }
+    },
+    [textOptions, onSettingsChange, resetTypingState, loadTargetText],
+  );
+
+  const handleTimeChange = useCallback((t: TimeOption) => {
+    setTimeOption(t);
+    onSettingsChange?.({ timeOption: t });
+    resetTypingState();
+    void loadTargetText('time', { ...textOptions, lengthOption });
+  }, [lengthOption, textOptions, onSettingsChange, resetTypingState, loadTargetText]);
+
+  const handleLengthChange = useCallback(
+    (l: LengthOption) => {
+      setLengthOption(l);
+      onSettingsChange?.({ lengthOption: l });
+      resetTypingState();
+      void loadTargetText(mode, { ...textOptions, lengthOption: l });
+    },
+    [mode, textOptions, onSettingsChange, resetTypingState, loadTargetText],
+  );
+
+  const handlePracticeWordChange = useCallback((count: PracticeWordCount) => {
+    setPracticeWordCount(count);
+    onSettingsChange?.({ practiceWordCount: count });
+    resetTypingState();
+    void loadTargetText('practice', { ...textOptions, practiceWordCount: count });
+  }, [textOptions, onSettingsChange, resetTypingState, loadTargetText]);
+
+  const handlePracticeCategoryChange = useCallback((category: PracticeCategory) => {
+    setPracticeCategory(category);
+    onSettingsChange?.({ practiceCategory: category });
+    resetTypingState();
+    void loadTargetText('practice', { ...textOptions, practiceCategory: category });
+  }, [textOptions, onSettingsChange, resetTypingState, loadTargetText]);
+
+  const handleCustomSubmit = useCallback((text: string) => {
+    const prepared = prepareTargetText(text);
+    setTargetText(prepared);
+    setShowCustomInput(false);
+    resetTypingState(prepared);
+  }, [resetTypingState]);
+
+  const handleTextareaInput = useCallback((event: React.FormEvent<HTMLTextAreaElement>) => {
+    const nativeEvent = event.nativeEvent as InputEvent;
+    if (nativeEvent.isComposing || composing) return;
+    handleInput(event.currentTarget.value);
+  }, [composing, handleInput]);
+
+  const focusHiddenInput = useCallback(() => {
+    hiddenInputRef.current?.focus();
+  }, []);
+
+  const restartState = status === 'typing' ? 'typing' : status === 'complete' ? 'complete' : 'idle';
+
+  const showKeyboardAlert =
+    status === 'typing' &&
+    !alertDismissed &&
+    rawInput.length >= 3 &&
+    !/[ក-៿]/.test(rawInput);
+
+  return (
+    <div className="typing-workspace">
+      <ModeSelector
+        mode={mode}
+        time={timeOption}
+        length={lengthOption}
+        practiceWordCount={practiceWordCount}
+        practiceCategory={practiceCategory}
+        onModeChange={handleModeChange}
+        onTimeChange={handleTimeChange}
+        onLengthChange={handleLengthChange}
+        onPracticeWordChange={handlePracticeWordChange}
+        onPracticeCategoryChange={handlePracticeCategoryChange}
+        disabled={status === 'typing'}
+      />
+
+      <TimerBar
+        progress={timerProgress}
+        visible={settings.showTimerBar && mode === 'time' && status === 'typing'}
+      />
+
+      {showCustomInput ? (
+        <div className="custom-text-panel">
+          <CustomTextInput onSubmit={handleCustomSubmit} />
+        </div>
+      ) : (
+        <>
+          <StatsBar
+            stats={stats}
+            status={status}
+            timerDisplay={timerDisplay}
+            showLiveStats={settings.showLiveStats}
+          />
+
+          {showKeyboardAlert && (
+            <KeyboardAlert onDismiss={() => setAlertDismissed(true)} />
+          )}
+
+          <div
+            tabIndex={0}
+            onClick={focusHiddenInput}
+            onFocus={focusHiddenInput}
+            role="textbox"
+            aria-label="Typing area. Click or focus to type."
+            aria-multiline="false"
+            className={cn(
+              'typing-surface',
+              status === 'complete' && 'typing-surface-complete',
+            )}
+          >
+            <OutOfFocusWarning visible={outOfFocus} onRefocus={refocus} />
+
+            <TypingDisplay
+              comparisons={comparisons}
+              currentIndex={currentIndex}
+              caretStyle={settings.caretStyle}
+              fontSize={settings.fontSize}
+              composing={composing}
+              smooth={settings.smoothCaret}
+              blindMode={settings.blindMode && status === 'typing'}
+              indicateTypos={settings.indicateTypos}
+              paceCaret={settings.paceCaret && status === 'typing'}
+              paceIndex={paceIndex}
+            />
+
+            <textarea
+              ref={hiddenInputRef}
+              aria-label="Typing input"
+              tabIndex={-1}
+              defaultValue=""
+              onInput={handleTextareaInput}
+              onCompositionStart={() => setComposing(true)}
+              onCompositionEnd={(e) => {
+                setComposing(false);
+                handleInput(e.currentTarget.value);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') {
+                  e.preventDefault();
+                  reset();
+                  return;
+                }
+                if (
+                  e.key === 'Enter' &&
+                  (e.ctrlKey || e.metaKey) &&
+                  mode === 'practice' &&
+                  status === 'typing'
+                ) {
+                  e.preventDefault();
+                  finishTest();
+                }
+              }}
+              autoCapitalize="off"
+              autoCorrect="off"
+              autoComplete="off"
+              spellCheck={false}
+              lang="km"
+              style={{
+                position: 'absolute',
+                left: '-9999px',
+                top: 0,
+                opacity: 0,
+                width: 1,
+                height: 1,
+                overflow: 'hidden',
+                resize: 'none',
+              }}
+            />
+          </div>
+
+          {settings.showKeyGuide && status !== 'complete' && (
+            <KeystrokeHint targetGrapheme={currentTargetGrapheme} typedSoFar={currentTypedPartial} />
+          )}
+
+          {settings.showKeyboard && (
+            <KhmerKeyboard highlightedKeys={status !== 'complete' ? highlightedKeys : new Set()} />
+          )}
+
+          <div className="restart-row">
+            {mode === 'practice' && status === 'typing' && (
+              <button
+                type="button"
+                onClick={finishTest}
+                className="btn-secondary practice-finish-button"
+              >
+                Finish
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={status === 'complete' ? reset : newTest}
+              aria-label="Restart test"
+              className="restart-button"
+              data-state={restartState}
+            >
+              <LuRefreshCw size={18} strokeWidth={1.7} aria-hidden="true" />
+            </button>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}

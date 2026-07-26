@@ -1,0 +1,125 @@
+import { khnormal } from 'khmer-normalizer';
+import { splitGraphemes } from 'unicode-segmenter/grapheme';
+import type { GraphemeComparison } from '@/types/typing';
+
+const COENG = '\u17D2';
+const TA = '\u178F';
+const COENG_SITE_PATTERN = /\u17D2([\u178F\u178A])/gu;
+const COENG_TA_PATTERN = /\u17D2\u178F/gu;
+
+/**
+ * Canonicalize Unicode without changing user-authored whitespace.
+ *
+ * NFC handles general Unicode composition while `khnormal` applies the Khmer
+ * encoding-order rules from Unicode L2/22-290. Keeping whitespace untouched is
+ * important for typing accuracy: an extra space must remain an extra grapheme.
+ */
+export function normalizeKhmerText(text: string): string {
+  return khnormal(text.normalize('NFC'));
+}
+
+/**
+ * Normalize target text while retaining its reviewed COENG TA/DA choices.
+ *
+ * SIL normalization deliberately maps COENG DA to the visually identical
+ * COENG TA. Targets need the same encoding-order cleanup without losing the
+ * underlying consonant that the NiDA guide should teach. Site choices are
+ * restored by occurrence after normalization; malformed input that changes
+ * the site count safely falls back to SIL's normalized result.
+ */
+export function normalizeKhmerTargetText(text: string): string {
+  const nfc = text.normalize('NFC');
+  const coengChoices = [...nfc.matchAll(COENG_SITE_PATTERN)]
+    .map((match) => match[1]);
+  const normalized = normalizeKhmerText(nfc);
+  const normalizedSiteCount = normalized.match(COENG_TA_PATTERN)?.length ?? 0;
+
+  if (normalizedSiteCount !== coengChoices.length) return normalized;
+
+  let siteIndex = 0;
+  return normalized.replace(
+    COENG_TA_PATTERN,
+    () => `${COENG}${coengChoices[siteIndex++] ?? TA}`,
+  );
+}
+
+/** Prepare pasted/generated target text for the app's single-line surface. */
+export function prepareTargetText(text: string): string {
+  const singleLine = text
+    .replace(/\r\n?/g, '\n')
+    .replace(/[\t\n\f\v ]+/g, ' ')
+    .trim();
+  return normalizeKhmerTargetText(singleLine);
+}
+
+/**
+ * Split text into Unicode 17 extended grapheme clusters (UAX #29).
+ * The package is pinned because changing Unicode data changes score semantics.
+ */
+export function segmentKhmerText(text: string): string[] {
+  return [...splitGraphemes(normalizeKhmerText(text))];
+}
+
+/** Split normalized target text without erasing its COENG TA/DA choice. */
+export function segmentKhmerTargetText(text: string): string[] {
+  return [...splitGraphemes(normalizeKhmerTargetText(text))];
+}
+
+function canonicalCluster(cluster: string): string {
+  return normalizeKhmerText(cluster);
+}
+
+/**
+ * Returns true while the final grapheme is still being composed. Khmer marks
+ * can arrive in a keyboard/IME-specific order, so membership is compared as a
+ * multiset after canonicalization rather than as a raw string prefix.
+ */
+function isInProgressCluster(partial: string, full: string): boolean {
+  const partialChars = Array.from(canonicalCluster(partial));
+  const fullChars = Array.from(canonicalCluster(full));
+  if (partialChars.length === 0 || partialChars.length >= fullChars.length) return false;
+  if (partialChars[0] !== fullChars[0]) return false;
+
+  const available = new Map<string, number>();
+  for (const char of fullChars) {
+    available.set(char, (available.get(char) ?? 0) + 1);
+  }
+  for (const char of partialChars) {
+    const count = available.get(char) ?? 0;
+    if (count === 0) return false;
+    available.set(char, count - 1);
+  }
+  return true;
+}
+
+export function compareKhmerInput(
+  target: string[],
+  input: string[],
+): GraphemeComparison[] {
+  const length = Math.max(target.length, input.length);
+  const comparisons: GraphemeComparison[] = [];
+  const lastInputIndex = input.length - 1;
+
+  for (let index = 0; index < length; index++) {
+    if (index >= target.length) {
+      comparisons.push({ target: '', typed: input[index], status: 'extra' });
+      continue;
+    }
+    if (index >= input.length) {
+      comparisons.push({ target: target[index], typed: null, status: 'pending' });
+      continue;
+    }
+
+    const typed = input[index];
+    const expected = target[index];
+    if (canonicalCluster(typed) === canonicalCluster(expected)) {
+      comparisons.push({ target: expected, typed, status: 'correct' });
+    } else if (index === lastInputIndex && isInProgressCluster(typed, expected)) {
+      comparisons.push({ target: expected, typed, status: 'typing' });
+    } else {
+      comparisons.push({ target: expected, typed, status: 'incorrect' });
+    }
+  }
+
+  return comparisons;
+}

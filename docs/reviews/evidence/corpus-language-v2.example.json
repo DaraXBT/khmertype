@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "corpusVersion": "2.0.0",
+  "reviewerId": "khmer-reviewer-01",
+  "role": "khmer-language",
+  "reviewedAt": "YYYY-MM-DD",
+  "decision": "changes-requested",
+  "entries": []
+}

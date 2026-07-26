@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "appVersion": "0.1.0",
+  "metricsVersion": 2,
+  "reviewerId": "nida-reviewer-01",
+  "role": "nida-usability",
+  "reviewedAt": "YYYY-MM-DD",
+  "decision": "changes-requested",
+  "scenarios": [
+    { "id": "time-60", "status": "failed", "notes": "Not reviewed yet." },
+    { "id": "time-120", "status": "failed", "notes": "Not reviewed yet." },
+    { "id": "graphemes-50", "status": "failed", "notes": "Not reviewed yet." },
+    { "id": "practice-all", "status": "failed", "notes": "Not reviewed yet." },
+    { "id": "practice-category", "status": "failed", "notes": "Not reviewed yet." },
+    { "id": "custom-ime", "status": "failed", "notes": "Not reviewed yet." },
+    { "id": "direct-shortcut", "status": "failed", "notes": "Not reviewed yet." },
+    { "id": "regular-space", "status": "failed", "notes": "Not reviewed yet." },
+    { "id": "zero-width-space", "status": "failed", "notes": "Not reviewed yet." },
+    { "id": "mobile-layout", "status": "failed", "notes": "Not reviewed yet." }
+  ],
+  "findings": []
+}

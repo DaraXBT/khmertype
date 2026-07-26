@@ -5,19 +5,39 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "next start"
+    "start": "next start",
+    "test": "node --import tsx --test lib/*.test.ts",
+    "test:coverage": "node --experimental-test-coverage --test-coverage-exclude='**/*.test.ts' --test-coverage-lines=80 --test-coverage-branches=80 --test-coverage-functions=80 --import tsx --test lib/*.test.ts",
+    "typecheck": "tsc --noEmit --pretty false",
+    "check:corpus": "node --import tsx --test lib/corpus.test.ts scripts/audit-coeng-orthography.mjs",
+    "check:accuracy": "node --import tsx --test scripts/audit-accuracy.mjs",
+    "check:bundle": "node scripts/verify-runtime-assets.mjs",
+    "check:ux": "node --test scripts/verify-ux-ui.mjs",
+    "check:release": "node --import tsx scripts/check-release.mjs",
+    "review:corpus:export": "node --import tsx scripts/review-corpus-export.mjs",
+    "review:corpus:import": "node --import tsx scripts/review-corpus-import.mjs",
+    "test:e2e": "npm run build && playwright test",
+    "test:e2e:ci": "playwright test",
+    "check:security": "node --import tsx scripts/audit-security.mjs"
   },
   "dependencies": {
-    "next": "16.2.6",
+    "clsx": "^2.1.1",
+    "khmer-normalizer": "1.0.2",
+    "next": "16.2.10",
     "react": "19.2.4",
-    "react-dom": "19.2.4"
+    "react-dom": "19.2.4",
+    "react-icons": "^5.6.0",
+    "tailwind-merge": "^3.6.0",
+    "unicode-segmenter": "0.17.0"
   },
   "devDependencies": {
+    "@playwright/test": "1.61.1",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "tailwindcss": "^4",
+    "tsx": "^4.20.3",
     "typescript": "^5"
   }
 }
