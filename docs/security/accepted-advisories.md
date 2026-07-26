@@ -1,15 +1,17 @@
-# Accepted dependency advisory
+# Accepted dependency advisories
 
-## GHSA-qx2v-qp2m-jg93 — PostCSS style-output escaping
+None. The exception list in `config/audit-exceptions.json` is currently empty.
 
-- **Status:** Temporarily accepted, moderate severity
-- **Reviewed:** 2026-07-17
-- **Review expires:** 2026-08-17
-- **Dependency path:** `next@16.2.10 > postcss@8.4.31`
-- **Required fixed version:** PostCSS 8.5.10 or newer through a supported Next.js release
+## Resolved
 
-Next.js 16.2.10 is the latest supported patch available at review time and still pins PostCSS 8.4.31. npm proposes Next.js 9.3.3 as its automatic fix; that is an incompatible downgrade and must not be applied.
+### GHSA-qx2v-qp2m-jg93 — PostCSS style-output escaping (resolved 2026-07-26)
 
-The advisory concerns stringifying CSS containing an unescaped `</style>` sequence. KhmerType does not accept CSS, generate CSS from custom targets, or pass typed text through PostCSS. The only `dangerouslySetInnerHTML` usage installs a build-generated theme bootstrap containing repository-owned theme tokens; local storage selects a known theme key and cannot inject values into that script.
+Was temporarily accepted 2026-07-17 while Next.js pinned `postcss@8.4.31`. Resolved by
+upgrading to `next@16.2.12` and adding a `package.json` `overrides` entry forcing
+Next's nested `postcss` to 8.5.23 and `sharp` to 0.35.3 (both past their patched
+versions). The overrides are safe here: PostCSS 8.5 is API-compatible with 8.4 for
+Next's CSS pipeline (verified by full build + e2e), and `sharp` is only used by the
+Next image optimizer, which KhmerType does not use (no `next/image` usage; `public/`
+contains no images).
 
-`npm run check:security` permits only this exact advisory for `next` and its nested `postcss`. High or critical vulnerabilities always fail. The exception also fails after its review date while the vulnerable dependency remains installed.
+Remove the overrides when Next.js ships fixed versions of these dependencies directly.

@@ -1,15 +1,6 @@
 {
   "schemaVersion": 1,
-  "reviewedAt": "2026-07-17",
-  "expiresAt": "2026-08-17",
-  "exceptions": [
-    {
-      "id": "GHSA-qx2v-qp2m-jg93",
-      "packages": ["next", "postcss"],
-      "viaPackages": ["postcss"],
-      "severity": "moderate",
-      "reason": "Next.js 16.2.10 pins PostCSS 8.4.31; KhmerType never stringifies user-controlled text as CSS.",
-      "action": "Monitor Next.js for a supported PostCSS 8.5.10 or newer dependency and remove this exception immediately when available."
-    }
-  ]
+  "reviewedAt": "2026-07-26",
+  "expiresAt": "2026-10-24",
+  "exceptions": []
 }
