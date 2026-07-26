@@ -47,6 +47,7 @@ const PRACTICE_WORD_OPTIONS: { value: PracticeWordCount; label: string }[] = [
 
 const PRACTICE_CATEGORIES: { value: PracticeCategory; label: string }[] = [
   { value: 'all', label: 'all' },
+  { value: 'weak', label: 'tricky' },
   { value: 'everyday', label: 'daily' },
   { value: 'food', label: 'food' },
   { value: 'school', label: 'school' },

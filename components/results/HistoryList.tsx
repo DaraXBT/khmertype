@@ -8,6 +8,8 @@ import {
   METRICS_VERSIONS,
   PREVIOUS_METRICS_VERSION,
 } from '@/lib/metrics-version';
+import { aggregateWeakClusters } from '@/lib/weakness';
+import ProgressChart from './ProgressChart';
 import type { SavedResult } from '@/types/results';
 import type { TestMode } from '@/types/typing';
 
@@ -107,6 +109,7 @@ function BestSection({
 
 export default function HistoryList({ open, onClose }: HistoryListProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const [allResults, setAllResults] = useState<SavedResult[]>([]);
   const [results, setResults] = useState<SavedResult[]>([]);
   const [personalBests, setPersonalBests] = useState<SavedResult[]>([]);
   const [mistakesOnly, setMistakesOnly] = useState(false);
@@ -132,9 +135,13 @@ export default function HistoryList({ open, onClose }: HistoryListProps) {
     [results, mistakesOnly],
   );
 
+  const weakClusters = useMemo(() => aggregateWeakClusters(allResults), [allResults]);
+
   useEffect(() => {
     if (!open) return;
-    setResults(storage.getResults().slice(0, 12));
+    const stored100 = storage.getResults();
+    setAllResults(stored100);
+    setResults(stored100.slice(0, 12));
     const stored = storage.getPersonalBest();
     const flattened = METRICS_VERSIONS
       .flatMap((version) => Object.values(stored[version] ?? {}))
@@ -175,6 +182,7 @@ export default function HistoryList({ open, onClose }: HistoryListProps) {
   function handleClearHistory() {
     if (!window.confirm('Clear all test history and personal bests?')) return;
     storage.clearResults();
+    setAllResults([]);
     setResults([]);
     setPersonalBests([]);
   }
@@ -209,6 +217,28 @@ export default function HistoryList({ open, onClose }: HistoryListProps) {
             <p className="history-version-note">
               Scores from different metrics versions are not directly comparable.
             </p>
+          )}
+
+          <ProgressChart results={allResults} />
+
+          {weakClusters.length > 0 && (
+            <section className="history-best-section">
+              <div className="history-best-label">Tricky clusters</div>
+              <div className="weak-cluster-row">
+                {weakClusters.map((weakness) => (
+                  <span key={weakness.cluster} className="weak-cluster-chip" lang="km">
+                    <span className="weak-cluster-glyph">{weakness.cluster}</span>
+                    <span className="weak-cluster-rate" lang="en">
+                      {Math.round(weakness.missRate * 100)}%
+                    </span>
+                  </span>
+                ))}
+              </div>
+              <p className="weak-cluster-hint">
+                Miss rate from your recent tests. The practice mode&apos;s{' '}
+                <strong>tricky</strong> category drills these clusters.
+              </p>
+            </section>
           )}
 
           {results.length > 0 && (

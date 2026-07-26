@@ -14,6 +14,9 @@ export type IndicateTypos = 'off' | 'underline';
 
 export type PracticeCategory =
   | 'all'
+  // Derived drill over the user's most-missed clusters (lib/weakness.ts) —
+  // not a corpus category; it resamples existing vocabulary words.
+  | 'weak'
   | 'body'
   | 'nature'
   | 'food'

@@ -362,6 +362,41 @@
   font-weight: 700;
 }
 
+.weak-cluster-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.weak-cluster-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  border: 1px solid color-mix(in srgb, var(--text-incorrect) 38%, transparent);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--text-incorrect) 8%, transparent);
+  padding: 0.32rem 0.55rem;
+}
+
+.weak-cluster-glyph {
+  color: var(--text-primary);
+  font-size: 1.15rem;
+  line-height: 1.4;
+}
+
+.weak-cluster-rate {
+  color: var(--text-incorrect);
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+
+.weak-cluster-hint {
+  margin: 0.5rem 0 0;
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
 .history-version-badge {
   display: inline-flex;
   width: fit-content;

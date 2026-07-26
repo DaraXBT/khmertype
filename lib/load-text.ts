@@ -35,6 +35,18 @@ export async function getInitialText(
     return getTextByGraphemeCount(options.lengthOption);
   }
   if (mode === 'practice') {
+    if (options.practiceCategory === 'weak') {
+      // Targeted drill over the user's most-missed clusters. Falls back to
+      // the full vocabulary when there is not enough replay signal yet.
+      const [{ buildWeakPracticeText }, { storage }] = await Promise.all([
+        import('./weakness'),
+        import('./storage'),
+      ]);
+      const drill = buildWeakPracticeText(options.practiceWordCount, storage.getResults());
+      if (drill) return drill;
+      const { getVocabText } = await vocabMod!;
+      return getVocabText(options.practiceWordCount);
+    }
     const { getVocabText } = await vocabMod!;
     const category = options.practiceCategory === 'all' ? undefined : options.practiceCategory;
     return getVocabText(options.practiceWordCount, category);

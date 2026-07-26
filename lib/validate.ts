@@ -28,7 +28,7 @@ const CARET_STYLES = new Set<CaretStyle>(['line', 'block', 'underline']);
 const FONT_SIZES = new Set<FontSize>(['sm', 'md', 'lg', 'xl']);
 const PRACTICE_WORD_COUNTS = new Set<number>([10, 25, 50]);
 const PRACTICE_CATEGORIES = new Set<PracticeCategory>([
-  'all', 'body', 'nature', 'food', 'animals', 'everyday', 'school',
+  'all', 'weak', 'body', 'nature', 'food', 'animals', 'everyday', 'school',
 ]);
 const STOP_ON_ERROR = new Set<StopOnError>(['off', 'letter']);
 const INDICATE_TYPOS = new Set<IndicateTypos>(['off', 'underline']);
