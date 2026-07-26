@@ -28,6 +28,7 @@ import {
   resolveFinalDurationMs,
   nextLatinStreak,
   LATIN_STREAK_ALERT_THRESHOLD,
+  LATIN_STREAK_HELP_THRESHOLD,
 } from '@/lib/typing-engine';
 import { useTypingTimer } from '@/hooks/useTypingTimer';
 import { useTypingFocus } from '@/hooks/useTypingFocus';
@@ -49,6 +50,11 @@ const KhmerKeyboard = dynamic(
 
 const KeystrokeHint = dynamic(
   () => import('./KeystrokeHint'),
+  { ssr: false },
+);
+
+const LayoutHelpDialog = dynamic(
+  () => import('./LayoutHelpDialog'),
   { ssr: false },
 );
 
@@ -88,6 +94,7 @@ export default function TypingTest({
   const [textLoadFailed, setTextLoadFailed] = useState(false);
   const [alertDismissed, setAlertDismissed] = useState(false);
   const [layoutMismatch, setLayoutMismatch] = useState(false);
+  const [showLayoutHelp, setShowLayoutHelp] = useState(false);
   const [composing, setComposing] = useState(false);
   const [highlightedKeys, setHighlightedKeys] = useState<Set<string>>(new Set());
 
@@ -226,6 +233,7 @@ export default function TypingTest({
     lastComparisonsRef.current = [];
     latinStreakRef.current = 0;
     setLayoutMismatch(false);
+    setShowLayoutHelp(false);
     if (nextTarget !== undefined) {
       setTargetText(nextTarget);
     }
@@ -544,6 +552,14 @@ export default function TypingTest({
             <KeyboardAlert onDismiss={() => setAlertDismissed(true)} />
           )}
 
+          <LayoutHelpDialog
+            open={showLayoutHelp}
+            onClose={() => {
+              setShowLayoutHelp(false);
+              focusHiddenInput();
+            }}
+          />
+
           {textLoadFailed && (
             <div className="text-load-error" role="alert">
               <span>Could not load the practice text. Check your connection.</span>
@@ -606,8 +622,14 @@ export default function TypingTest({
                 );
                 if (streak !== latinStreakRef.current) {
                   latinStreakRef.current = streak;
-                  if (streak === 0) setLayoutMismatch(false);
-                  else if (streak >= LATIN_STREAK_ALERT_THRESHOLD) setLayoutMismatch(true);
+                  if (streak === 0) {
+                    setLayoutMismatch(false);
+                  } else {
+                    if (streak >= LATIN_STREAK_ALERT_THRESHOLD) setLayoutMismatch(true);
+                    // Exact crossing, not >=: once dismissed, the dialog must
+                    // not nag again until a Khmer key resets the streak.
+                    if (streak === LATIN_STREAK_HELP_THRESHOLD) setShowLayoutHelp(true);
+                  }
                 }
                 if (e.key === 'Escape') {
                   e.preventDefault();

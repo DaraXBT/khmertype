@@ -42,11 +42,17 @@ export default function KhmerKeyboard({ highlightedKeys }: KhmerKeyboardProps) {
       <div className="keyboard-row keyboard-space-row">
         <KeyboardKey
           keyName="space"
-          baseChar="Space"
+          baseChar="ZWSP"
+          shiftChar="␣ space"
           highlighted={isHighlighted('space', highlightedKeys)}
           wide
         />
       </div>
+      {/* The single most confusing NiDA behavior deserves an explicit legend:
+          plain Space types an invisible zero-width separator, not a space. */}
+      <p className="keyboard-space-note">
+        Space → ចន្លោះមើលមិនឃើញ (invisible ZWSP) · Shift + Space → ដកឃ្លាធម្មតា (real space ␣)
+      </p>
     </div>
   );
 }

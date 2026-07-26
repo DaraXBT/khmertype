@@ -240,3 +240,11 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+.keyboard-space-note {
+  margin: 0.4rem 0 0;
+  text-align: center;
+  color: var(--text-secondary);
+  font-size: 0.72rem;
+  font-weight: 600;
+}

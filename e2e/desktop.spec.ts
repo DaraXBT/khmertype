@@ -32,6 +32,7 @@ test('NiDA guide exposes shortcut, regular-space, and zero-width-space chords', 
   await page.getByRole('button', { name: 'Start Test' }).click();
   await expect(page.getByLabel('Keys to press for current character')).toBeVisible();
   await expect(page.getByLabel('NiDA Khmer keyboard layout')).toBeVisible();
+  await expect(page.locator('.keyboard-space-note')).toContainText('ZWSP');
   await expect(page.locator('.key-badge')).toHaveCount(2);
   await expect(page.locator('.keyboard-key-highlighted[aria-label^="Key K"]')).toHaveCount(1);
 

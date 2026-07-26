@@ -55,6 +55,18 @@ const KHMER_KEY = /^[\u1780-\u17FF\u19E0-\u19FF\u200B]+$/;
 const LATIN_LETTER_KEY = /^[A-Za-z]$/;
 
 /**
+ * Consecutive Latin letter keys before the full help dialog opens. A user this
+ * deep into a Latin streak is not mid-slip — they likely don't have a Khmer
+ * layout installed or don't know how to switch, and need instructions.
+ */
+export const LATIN_STREAK_HELP_THRESHOLD = 10;
+
+/** Whether a KeyboardEvent.key value came from a Khmer layout. */
+export function isKhmerKey(key: string): boolean {
+  return KHMER_KEY.test(key);
+}
+
+/**
  * Track how many Latin letters the user has pressed in a row so the app can
  * warn about a non-Khmer keyboard layout. This must be fed from `keydown`
  * (`event.key` reflects the active OS layout), NOT from accepted input:

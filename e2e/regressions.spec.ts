@@ -133,3 +133,24 @@ test('a non-Khmer keyboard layout is flagged even when strict mode rejects input
   await expect(alert).not.toBeVisible();
   expect(failures).toEqual([]);
 });
+
+test('a sustained Latin streak escalates to the keyboard help dialog', async ({ page }) => {
+  const failures = collectPageFailures(page);
+  await page.goto('/', { waitUntil: 'networkidle' });
+
+  await page.locator('.typing-surface').click();
+  await page.keyboard.type('helloworld'); // 10 consecutive Latin letters
+
+  const helpDialog = page.getByRole('dialog', { name: 'Khmer keyboard help' });
+  await expect(helpDialog).toBeVisible();
+  await expect(helpDialog.getByText('Switch keyboard')).toBeVisible();
+
+  // The first Khmer key while the dialog is open closes it and hands focus
+  // back to the typing area.
+  await helpDialog.evaluate((el) => {
+    el.dispatchEvent(new KeyboardEvent('keydown', { key: 'ក', bubbles: true }));
+  });
+  await expect(helpDialog).not.toBeVisible();
+  await expect(page.locator('textarea[aria-label="Typing input"]')).toBeFocused();
+  expect(failures).toEqual([]);
+});
