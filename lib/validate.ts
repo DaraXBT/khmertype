@@ -37,7 +37,8 @@ const GRAPHEME_STATUSES = new Set<GraphemeStatus>([
 ]);
 export const REPLAY_MAX = 500;
 export const RAW_INPUT_MAX = 20000;
-export const GPM_SAMPLES_MAX = 20;
+// Must be >= MAX_GPM_SAMPLES (typing-metrics) or persisted runs lose samples.
+export const GPM_SAMPLES_MAX = 24;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);

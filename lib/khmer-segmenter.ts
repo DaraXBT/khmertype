@@ -88,8 +88,23 @@ export function segmentKhmerTargetText(text: string): string[] {
   return [...splitGraphemes(normalizeKhmerTargetText(text))];
 }
 
+/**
+ * Cluster-level canonicalization cache. compareKhmerInput canonicalizes every
+ * target/typed index on every keystroke — ~4,000 khnormal calls per keystroke
+ * on a 2,000-grapheme timed target — but the distinct clusters in play number
+ * a few hundred, so a small memo removes nearly all of that cost. The cache is
+ * a pure function memo; clearing it on overflow only costs recomputation.
+ */
+const canonicalCache = new Map<string, string>();
+const CANONICAL_CACHE_MAX = 4096;
+
 function canonicalCluster(cluster: string): string {
-  return normalizeKhmerText(cluster);
+  const cached = canonicalCache.get(cluster);
+  if (cached !== undefined) return cached;
+  const canonical = normalizeKhmerText(cluster);
+  if (canonicalCache.size >= CANONICAL_CACHE_MAX) canonicalCache.clear();
+  canonicalCache.set(cluster, canonical);
+  return canonical;
 }
 
 /**

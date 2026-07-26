@@ -223,6 +223,11 @@ export default function TypingTest({
     if (nextTarget !== undefined) {
       setTargetText(nextTarget);
     }
+    // Focus synchronously first: iOS only opens the soft keyboard for focus()
+    // calls made inside the user-gesture task, and setTimeout leaves it. The
+    // deferred call remains as a fallback for paths where the textarea was
+    // momentarily busy (e.g. a dialog still closing).
+    hiddenInputRef.current?.focus();
     setTimeout(() => {
       hiddenInputRef.current?.focus();
     }, 0);
@@ -602,12 +607,19 @@ export default function TypingTest({
               spellCheck={false}
               lang="km"
               style={{
+                // In-viewport and full-size: iOS Safari refuses to raise the
+                // soft keyboard for offscreen/zero-size fields. pointerEvents
+                // none keeps taps landing on the surface (whose handler calls
+                // focus() synchronously, inside the gesture). 16px font stops
+                // iOS from auto-zooming the page on focus.
                 position: 'absolute',
-                left: '-9999px',
-                top: 0,
+                inset: 0,
+                width: '100%',
+                height: '100%',
                 opacity: 0,
-                width: 1,
-                height: 1,
+                fontSize: 16,
+                border: 'none',
+                pointerEvents: 'none',
                 overflow: 'hidden',
                 resize: 'none',
               }}

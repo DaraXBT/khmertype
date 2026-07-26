@@ -90,3 +90,20 @@ test('theme and settings survive keyboard activation and reload', async ({ page 
   await expect(page.getByLabel('Timer bar')).toBeChecked();
   expect(failures).toEqual([]);
 });
+
+test('time mode auto-completes when the clock runs out', async ({ page }) => {
+  const failures = collectPageFailures(page);
+  await page.clock.install();
+  await page.goto('/', { waitUntil: 'networkidle' });
+
+  // Default mode is time / 60s. Typing anything starts the timer.
+  const targetUnits = page.locator('.typing-line [data-status]');
+  await expect(targetUnits.first()).toBeVisible();
+  const firstTarget = await targetUnits.first().textContent();
+  await setTypingInput(page, firstTarget!);
+  await expect(page.locator('.typing-line [data-status="correct"]')).toHaveCount(1);
+
+  await page.clock.fastForward(61_000);
+  await expect(page.getByRole('dialog', { name: 'Typing results' })).toBeVisible();
+  expect(failures).toEqual([]);
+});

@@ -4,8 +4,12 @@ import type { GraphemeComparison, TypingStats } from '@/types/typing';
 export const MS_PER_MINUTE = 60000;
 /** Width of a single rolling GPM sampling window, in milliseconds. */
 export const GPM_SAMPLE_WINDOW_MS = 5000;
-/** Maximum number of rolling GPM samples retained (most recent kept). */
-export const MAX_GPM_SAMPLES = 10;
+/**
+ * Maximum number of rolling GPM samples retained (most recent kept).
+ * 24 windows x 5s covers the longest test (120s TimeOption) end to end, so
+ * consistency reflects the whole run rather than only its last 50 seconds.
+ */
+export const MAX_GPM_SAMPLES = 24;
 /**
  * Conventional glyphs-per-word divisor used to derive a WPM estimate from GPM.
  * Mirrors the classic "5 chars = 1 word" typing-test convention.

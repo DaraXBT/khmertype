@@ -275,7 +275,7 @@ test('addResult truncates heavy payloads and survives quota exhaustion', () => {
     const stored = JSON.parse(values.get('khmertype_results') ?? '[]');
     assert.equal(stored[0].rawInput.length, 20000);
     assert.equal(stored[0].replay.length, 500);
-    assert.equal(stored[0].gpmSamples.length, 20);
+    assert.equal(stored[0].gpmSamples.length, 24);
 
     // Quota exhaustion: the first write throws, the eviction retry succeeds,
     // and the new result is at the head of the reduced list.

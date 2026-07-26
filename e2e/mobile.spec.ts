@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { collectPageFailures } from './helpers';
+import { collectPageFailures, setTypingInput } from './helpers';
 
 test('mobile grapheme controls fit without document overflow', async ({ page }) => {
   const failures = collectPageFailures(page);
@@ -25,5 +25,20 @@ test('mobile grapheme controls fit without document overflow', async ({ page }) 
   await expect.poll(async () => page.locator('html').evaluate((element) => (
     element.scrollWidth <= element.clientWidth + 1
   ))).toBe(true);
+  expect(failures).toEqual([]);
+});
+
+test('tapping the typing surface focuses the input and typing scores', async ({ page }) => {
+  const failures = collectPageFailures(page);
+  await page.goto('/', { waitUntil: 'networkidle' });
+
+  await page.locator('.typing-surface').tap();
+  await expect(page.locator('textarea[aria-label="Typing input"]')).toBeFocused();
+
+  const targetUnits = page.locator('.typing-line [data-status]');
+  const firstTarget = await targetUnits.first().textContent();
+  expect(firstTarget).toBeTruthy();
+  await setTypingInput(page, firstTarget!);
+  await expect(page.locator('.typing-line [data-status="correct"]')).toHaveCount(1);
   expect(failures).toEqual([]);
 });
