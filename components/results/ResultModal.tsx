@@ -35,6 +35,7 @@ export default function ResultModal({
 }: ResultModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [showDetails, setShowDetails] = useState(false);
+  const programmaticCloseRef = useRef(false);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -44,6 +45,7 @@ export default function ResultModal({
       if (!dialog.open) dialog.showModal();
       setShowDetails(false);
     } else if (dialog.open) {
+      programmaticCloseRef.current = true;
       dialog.close();
     }
   }, [open, stats]);
@@ -52,7 +54,17 @@ export default function ResultModal({
     const dialog = dialogRef.current;
     if (!dialog) return;
 
-    const handleClose = () => onClose();
+    const handleClose = () => {
+      // The native 'close' event is asynchronous. When the close was driven
+      // by `open` turning false (Retry/New test), a stale event arriving
+      // after a rapid re-completion must not clobber the freshly opened
+      // result. Only user-initiated closes (Esc, backdrop, ✕) propagate.
+      if (programmaticCloseRef.current) {
+        programmaticCloseRef.current = false;
+        return;
+      }
+      onClose();
+    };
     dialog.addEventListener('close', handleClose);
     return () => dialog.removeEventListener('close', handleClose);
   }, [onClose]);
