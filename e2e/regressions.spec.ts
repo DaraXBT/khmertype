@@ -107,3 +107,29 @@ test('time mode auto-completes when the clock runs out', async ({ page }) => {
   await expect(page.getByRole('dialog', { name: 'Typing results' })).toBeVisible();
   expect(failures).toEqual([]);
 });
+
+test('a non-Khmer keyboard layout is flagged even when strict mode rejects input', async ({ page }) => {
+  const failures = collectPageFailures(page);
+  await page.addInitScript(() => {
+    localStorage.setItem('khmertype_settings', JSON.stringify({ strictMode: true }));
+  });
+  await page.goto('/', { waitUntil: 'networkidle' });
+
+  await page.locator('.typing-surface').click();
+  await page.keyboard.type('hel');
+
+  // Strict mode rejected every keystroke — no accepted input, test never
+  // started — yet the user must still learn why nothing is happening.
+  const alert = page.getByText('Switch your keyboard to Khmer (NiDA)');
+  await expect(alert).toBeVisible();
+  await expect(page.locator('textarea[aria-label="Typing input"]')).toHaveValue('');
+
+  // Switching to a Khmer key clears the warning. (Dispatched directly:
+  // Playwright's keyboard.type omits keydown for non-US-layout characters,
+  // but a real OS Khmer layout always fires keydown with the Khmer key.)
+  await page.locator('textarea[aria-label="Typing input"]').evaluate((el) => {
+    el.dispatchEvent(new KeyboardEvent('keydown', { key: 'ក', bubbles: true }));
+  });
+  await expect(alert).not.toBeVisible();
+  expect(failures).toEqual([]);
+});

@@ -26,6 +26,8 @@ import {
   buildReplayFromComparisons,
   computePaceIndex,
   resolveFinalDurationMs,
+  nextLatinStreak,
+  LATIN_STREAK_ALERT_THRESHOLD,
 } from '@/lib/typing-engine';
 import { useTypingTimer } from '@/hooks/useTypingTimer';
 import { useTypingFocus } from '@/hooks/useTypingFocus';
@@ -85,6 +87,7 @@ export default function TypingTest({
   const [targetText, setTargetText] = useState<string>('');
   const [textLoadFailed, setTextLoadFailed] = useState(false);
   const [alertDismissed, setAlertDismissed] = useState(false);
+  const [layoutMismatch, setLayoutMismatch] = useState(false);
   const [composing, setComposing] = useState(false);
   const [highlightedKeys, setHighlightedKeys] = useState<Set<string>>(new Set());
 
@@ -97,6 +100,7 @@ export default function TypingTest({
   const lastComparisonsRef = useRef<ReturnType<typeof compareKhmerInput>>([]);
   const textRequestRef = useRef(0);
   const prevCorrectCountRef = useRef(0);
+  const latinStreakRef = useRef(0);
 
   const textOptions = useMemo<TextOptions>(() => ({
     lengthOption,
@@ -220,6 +224,8 @@ export default function TypingTest({
     resetTimer();
     prevCorrectCountRef.current = 0;
     lastComparisonsRef.current = [];
+    latinStreakRef.current = 0;
+    setLayoutMismatch(false);
     if (nextTarget !== undefined) {
       setTargetText(nextTarget);
     }
@@ -490,11 +496,15 @@ export default function TypingTest({
 
   const restartState = status === 'typing' ? 'typing' : status === 'complete' ? 'complete' : 'idle';
 
+  // Two detection paths: keydown streak (works even when strict mode /
+  // stop-on-error reject every wrong-layout keystroke, leaving rawInput
+  // empty and status idle) and accepted-input content (covers pasted text
+  // and IMEs whose keydown reports 'Process'/'Unidentified').
   const showKeyboardAlert =
-    status === 'typing' &&
+    status !== 'complete' &&
     !alertDismissed &&
-    rawInput.length >= 3 &&
-    !/[ក-៿]/.test(rawInput);
+    (layoutMismatch ||
+      (status === 'typing' && rawInput.length >= 3 && !/[ក-៿]/.test(rawInput)));
 
   return (
     <div className="typing-workspace">
@@ -586,6 +596,19 @@ export default function TypingTest({
                 handleInput(e.currentTarget.value);
               }}
               onKeyDown={(e) => {
+                // Layout detection must run on keydown: strict mode and
+                // stop-on-error silently reject wrong-layout input, so the
+                // input value alone can never reveal a Latin keyboard.
+                const streak = nextLatinStreak(
+                  e.key,
+                  e.ctrlKey || e.metaKey || e.altKey,
+                  latinStreakRef.current,
+                );
+                if (streak !== latinStreakRef.current) {
+                  latinStreakRef.current = streak;
+                  if (streak === 0) setLayoutMismatch(false);
+                  else if (streak >= LATIN_STREAK_ALERT_THRESHOLD) setLayoutMismatch(true);
+                }
                 if (e.key === 'Escape') {
                   e.preventDefault();
                   reset();

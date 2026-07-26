@@ -8,6 +8,8 @@ import {
 } from './khmer-segmenter.ts';
 import {
   isTestComplete,
+  nextLatinStreak,
+  LATIN_STREAK_ALERT_THRESHOLD,
   buildReplayFromComparisons,
   computePaceIndex,
   countMistakes,
@@ -116,4 +118,35 @@ test('isTestComplete handles empty boundaries', () => {
 
 test('resolveFinalDurationMs clamps a negative wall-clock span to zero', () => {
   assert.equal(resolveFinalDurationMs('length', 0, 2000, 1000, 42), 0);
+});
+
+// --- wrong-keyboard-layout detection ---
+
+test('nextLatinStreak counts consecutive Latin letters', () => {
+  let streak = 0;
+  for (const key of ['h', 'e', 'l']) {
+    streak = nextLatinStreak(key, false, streak);
+  }
+  assert.equal(streak, 3);
+  assert.ok(streak >= LATIN_STREAK_ALERT_THRESHOLD);
+});
+
+test('nextLatinStreak resets on any Khmer key, including NiDA chords and ZWSP', () => {
+  assert.equal(nextLatinStreak('ក', false, 5), 0);
+  assert.equal(nextLatinStreak('ាំ', false, 5), 0); // Shift+A chord, 2 codepoints
+  assert.equal(nextLatinStreak('​', false, 5), 0); // NiDA plain Space
+  assert.equal(nextLatinStreak('៛', false, 5), 0);
+});
+
+test('nextLatinStreak ignores shared and non-printable keys', () => {
+  assert.equal(nextLatinStreak(' ', false, 2), 2);
+  assert.equal(nextLatinStreak('1', false, 2), 2);
+  assert.equal(nextLatinStreak('Backspace', false, 2), 2);
+  assert.equal(nextLatinStreak('Process', false, 2), 2);
+  assert.equal(nextLatinStreak('Shift', false, 2), 2);
+});
+
+test('nextLatinStreak ignores shortcut chords', () => {
+  assert.equal(nextLatinStreak('k', true, 0), 0); // Ctrl/Cmd+K
+  assert.equal(nextLatinStreak('a', true, 2), 2); // Ctrl+A select-all
 });

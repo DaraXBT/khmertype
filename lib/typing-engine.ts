@@ -47,6 +47,35 @@ export function isTestComplete(
   return last !== undefined && (last.status === 'correct' || last.status === 'incorrect');
 }
 
+/** Consecutive Latin letter keys before the wrong-layout alert appears. */
+export const LATIN_STREAK_ALERT_THRESHOLD = 3;
+
+/** Any all-Khmer key value, incl. multi-codepoint NiDA chords (e.g. Shift+A → ាំ) and ZWSP. */
+const KHMER_KEY = /^[\u1780-\u17FF\u19E0-\u19FF\u200B]+$/;
+const LATIN_LETTER_KEY = /^[A-Za-z]$/;
+
+/**
+ * Track how many Latin letters the user has pressed in a row so the app can
+ * warn about a non-Khmer keyboard layout. This must be fed from `keydown`
+ * (`event.key` reflects the active OS layout), NOT from accepted input:
+ * strict mode and stop-on-error reject wrong-layout keystrokes before they
+ * reach the input value, which previously meant no feedback at all.
+ *
+ * Khmer keys reset the streak; Latin letters extend it; everything else
+ * (space, digits, Backspace, IME 'Process', shortcuts with Ctrl/Meta/Alt)
+ * leaves it unchanged so shared keys never mask or trigger the alert.
+ */
+export function nextLatinStreak(
+  key: string,
+  hasNonShiftModifier: boolean,
+  streak: number,
+): number {
+  if (hasNonShiftModifier) return streak;
+  if (KHMER_KEY.test(key)) return 0;
+  if (LATIN_LETTER_KEY.test(key)) return streak + 1;
+  return streak;
+}
+
 export function countMistakes(comparisons: GraphemeComparison[]): number {
   return comparisons.filter((c) => c.status === 'incorrect' || c.status === 'extra').length;
 }
