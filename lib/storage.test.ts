@@ -216,3 +216,81 @@ test('sanitizeSettings applies practice defaults for legacy storage', () => {
   assert.equal(result?.practiceWordCount, 25);
   assert.equal(result?.practiceCategory, 'all');
 });
+
+test('addResult truncates heavy payloads and survives quota exhaustion', () => {
+  const values = new Map<string, string>();
+  let failNextWrites = 0;
+  const localStorageMock = {
+    getItem: (key: string) => values.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      if (failNextWrites > 0) {
+        failNextWrites--;
+        throw new DOMException('quota', 'QuotaExceededError');
+      }
+      values.set(key, value);
+    },
+    removeItem: (key: string) => { values.delete(key); },
+    clear: () => values.clear(),
+    key: (index: number) => [...values.keys()][index] ?? null,
+    get length() { return values.size; },
+  } satisfies Storage;
+
+  Object.defineProperty(globalThis, 'window', { value: {}, configurable: true });
+  Object.defineProperty(globalThis, 'localStorage', {
+    value: localStorageMock,
+    configurable: true,
+  });
+
+  const bigResult = (id: string): SavedResult => ({
+    id,
+    metricsVersion: CURRENT_METRICS_VERSION,
+    timestamp: 1,
+    mode: 'practice',
+    textSnippet: 'ខ្មែរ',
+    rawInput: 'ក'.repeat(30000),
+    replay: Array.from({ length: 600 }, () => ({
+      target: 'ក',
+      typed: 'ក',
+      status: 'correct' as const,
+    })),
+    gpmSamples: Array.from({ length: 40 }, () => 60),
+    stats: {
+      gpm: 60,
+      wpm: 12,
+      accuracy: 100,
+      consistency: 100,
+      duration: 60000,
+      correctGraphemes: 60,
+      incorrectGraphemes: 0,
+      extraGraphemes: 0,
+      totalGraphemes: 60,
+      mistakes: 0,
+    },
+  });
+
+  try {
+    // Write-side truncation: what lands in storage is capped at what the
+    // read-side sanitizers would keep anyway.
+    storage.addResult(bigResult('first'));
+    const stored = JSON.parse(values.get('khmertype_results') ?? '[]');
+    assert.equal(stored[0].rawInput.length, 20000);
+    assert.equal(stored[0].replay.length, 500);
+    assert.equal(stored[0].gpmSamples.length, 20);
+
+    // Quota exhaustion: the first write throws, the eviction retry succeeds,
+    // and the new result is at the head of the reduced list.
+    failNextWrites = 1;
+    storage.addResult(bigResult('second'));
+    const afterQuota = JSON.parse(values.get('khmertype_results') ?? '[]');
+    assert.equal(afterQuota[0].id, 'second');
+
+    // Total unavailability: both writes throw and addResult must not.
+    failNextWrites = 2;
+    storage.addResult(bigResult('third'));
+    const unchanged = JSON.parse(values.get('khmertype_results') ?? '[]');
+    assert.equal(unchanged[0].id, 'second');
+  } finally {
+    Reflect.deleteProperty(globalThis, 'window');
+    Reflect.deleteProperty(globalThis, 'localStorage');
+  }
+});

@@ -23,9 +23,44 @@ function listTsxFiles(dir) {
 
 test('theme bootstrap reads from shared theme tokens', () => {
   const layout = read('app/layout.tsx');
+  const themeScript = read('lib/theme-script.ts');
 
-  assert.match(layout, /import \{ themes \} from '@\/lib\/themes'/);
-  assert.match(layout, /JSON\.stringify\(themes\)/);
+  assert.match(layout, /import \{ buildThemeScript \} from '@\/lib\/theme-script'/);
+  assert.match(themeScript, /import \{ themes \} from '@\/lib\/themes'/);
+  assert.match(themeScript, /JSON\.stringify\(themes\)/);
+  // The serialized tokens must never be able to close the inline script tag.
+  assert.match(themeScript, /replace\(\/</);
+  // Theme lookup must be own-property guarded against poisoned storage keys.
+  assert.match(themeScript, /hasOwnProperty/);
+});
+
+test('themes.css declares every token that lib/themes.ts declares', () => {
+  // The JS map (inline bootstrap) and the CSS fallback are two sources of
+  // truth for the same palette; a token missing from the CSS side renders
+  // with an invalid color whenever the bootstrap script cannot run.
+  const themesTs = read('lib/themes.ts');
+  const themesCss = read('app/styles/themes.css');
+
+  const tokenNames = [...new Set([...themesTs.matchAll(/'(--[a-z-]+)':/g)].map((m) => m[1]))];
+  const themeNames = [...themesTs.matchAll(/'([a-z-]+)':\s*\{/g)]
+    .map((m) => m[1])
+    .filter((name) => !name.startsWith('--'));
+
+  assert.ok(tokenNames.length >= 10, `expected theme tokens, found ${tokenNames.length}`);
+  assert.ok(themeNames.length >= 4, `expected theme names, found ${themeNames.length}`);
+
+  for (const theme of themeNames) {
+    const blockMatch = themesCss.match(
+      new RegExp(`\\[data-theme="${theme}"\\]\\s*\\{([^}]*)\\}`),
+    );
+    assert.ok(blockMatch, `themes.css has no block for ${theme}`);
+    for (const token of tokenNames) {
+      assert.ok(
+        blockMatch[1].includes(`${token}:`),
+        `themes.css block for ${theme} is missing ${token}`,
+      );
+    }
+  }
 });
 
 test('footer shortcuts match implemented keyboard behavior', () => {

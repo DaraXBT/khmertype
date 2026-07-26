@@ -35,8 +35,9 @@ const INDICATE_TYPOS = new Set<IndicateTypos>(['off', 'underline']);
 const GRAPHEME_STATUSES = new Set<GraphemeStatus>([
   'pending', 'correct', 'incorrect', 'extra', 'typing',
 ]);
-const REPLAY_MAX = 500;
-const RAW_INPUT_MAX = 20000;
+export const REPLAY_MAX = 500;
+export const RAW_INPUT_MAX = 20000;
+export const GPM_SAMPLES_MAX = 20;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -132,7 +133,7 @@ function sanitizeGpmSamples(raw: unknown): number[] | undefined {
   if (!Array.isArray(raw)) return undefined;
   const samples = raw
     .filter((v): v is number => typeof v === 'number' && Number.isFinite(v))
-    .slice(0, 20);
+    .slice(0, GPM_SAMPLES_MAX);
   return samples.length > 0 ? samples : undefined;
 }
 

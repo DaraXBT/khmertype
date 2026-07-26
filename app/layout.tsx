@@ -1,6 +1,8 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { Kantumruy_Pro } from 'next/font/google';
 import { themes } from '@/lib/themes';
+import { buildThemeScript } from '@/lib/theme-script';
+import { getSiteUrl } from '@/lib/site-url';
 import './globals.css';
 
 const kantumruy = Kantumruy_Pro({
@@ -10,12 +12,46 @@ const kantumruy = Kantumruy_Pro({
   display: 'swap',
 });
 
-const themeScript = `(function(){try{var s=localStorage.getItem('khmertype_settings');var parsed=s?JSON.parse(s):null;var theme=parsed&&parsed.theme?parsed.theme:'khmer-night';var themes=${JSON.stringify(themes)};document.documentElement.setAttribute('data-theme',theme);var vars=themes[theme]||themes['khmer-night'];for(var k in vars){document.documentElement.style.setProperty(k,vars[k]);}}catch(e){}})();`;
+const themeScript = buildThemeScript();
+
+const description =
+  'KhmerType is a typing speed test for the Khmer script. Practice and improve your Khmer keyboard typing skills.';
 
 export const metadata: Metadata = {
+  metadataBase: new URL(getSiteUrl()),
   title: 'KhmerType — ការប្រលងវាយអក្សរខ្មែរ',
-  description:
-    'KhmerType is a typing speed test for the Khmer script. Practice and improve your Khmer keyboard typing skills.',
+  description,
+  applicationName: 'KhmerType',
+  keywords: ['Khmer typing', 'typing test', 'NiDA keyboard', 'វាយអក្សរខ្មែរ'],
+  alternates: { canonical: '/' },
+  robots: { index: true, follow: true },
+  openGraph: {
+    title: 'KhmerType — ការប្រលងវាយអក្សរខ្មែរ',
+    description,
+    type: 'website',
+    locale: 'km_KH',
+    siteName: 'KhmerType',
+    url: '/',
+  },
+  twitter: {
+    card: 'summary',
+    title: 'KhmerType — ការប្រលងវាយអក្សរខ្មែរ',
+    description,
+  },
+};
+
+export const viewport: Viewport = {
+  themeColor: [
+    {
+      media: '(prefers-color-scheme: dark)',
+      color: themes['khmer-night']['--bg-primary'],
+    },
+    {
+      media: '(prefers-color-scheme: light)',
+      color: themes['lotus-light']['--bg-primary'],
+    },
+  ],
+  colorScheme: 'dark light',
 };
 
 export default function RootLayout({

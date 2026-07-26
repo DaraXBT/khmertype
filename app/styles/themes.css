@@ -11,6 +11,7 @@
   --text-pending: #46464d;
   --text-current: #f5f5f6;
   --caret: #e2b714;
+  --caret-pace: color-mix(in srgb, #e2b714 42%, transparent);
   --accent: #e2b714;
   --border: #2a2a30;
   --border-accent: #3a3a43;
@@ -29,6 +30,7 @@
   --text-pending: #c9beb3;
   --text-current: #1f1712;
   --caret: #b46116;
+  --caret-pace: color-mix(in srgb, #b46116 42%, transparent);
   --accent: #b46116;
   --border: #ddd3c9;
   --border-accent: #b9a99b;
@@ -47,6 +49,7 @@
   --text-pending: #463a28;
   --text-current: #f0dfb2;
   --caret: #d4a040;
+  --caret-pace: color-mix(in srgb, #d4a040 42%, transparent);
   --accent: #b08840;
   --border: #302820;
   --border-accent: #503c28;
@@ -65,6 +68,7 @@
   --text-pending: #28384c;
   --text-current: #edf7ff;
   --caret: #60c0e0;
+  --caret-pace: color-mix(in srgb, #60c0e0 42%, transparent);
   --accent: #4080d0;
   --border: #1a2840;
   --border-accent: #2a4060;

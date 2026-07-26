@@ -1,6 +1,13 @@
 import type { SavedResult, PersonalBest } from '@/types/results';
 import type { UserSettings } from '@/types/settings';
-import { sanitizePersonalBest, sanitizeResults, sanitizeSettings } from '@/lib/validate';
+import {
+  GPM_SAMPLES_MAX,
+  RAW_INPUT_MAX,
+  REPLAY_MAX,
+  sanitizePersonalBest,
+  sanitizeResults,
+  sanitizeSettings,
+} from '@/lib/validate';
 
 const KEYS = {
   results: 'khmertype_results',
@@ -12,6 +19,20 @@ const MAX_RESULTS = 100;
 
 function isClient(): boolean {
   return typeof window !== 'undefined';
+}
+
+/**
+ * Cap heavy payload fields before they hit LocalStorage. The read-side
+ * sanitizers truncate to the same limits, so bytes beyond them could be
+ * written but never read back — pure quota waste.
+ */
+function truncateForStorage(result: SavedResult): SavedResult {
+  return {
+    ...result,
+    rawInput: result.rawInput?.slice(0, RAW_INPUT_MAX),
+    replay: result.replay?.slice(0, REPLAY_MAX),
+    gpmSamples: result.gpmSamples?.slice(0, GPM_SAMPLES_MAX),
+  };
 }
 
 export const storage = {
@@ -30,10 +51,22 @@ export const storage = {
     if (!isClient()) return;
     try {
       const results = this.getResults();
-      const updated = [result, ...results].slice(0, MAX_RESULTS);
+      const updated = [truncateForStorage(result), ...results].slice(0, MAX_RESULTS);
       localStorage.setItem(KEYS.results, JSON.stringify(updated));
     } catch {
-      // storage may be full or unavailable
+      // Quota exceeded: evict the oldest half of history and retry once, so a
+      // full store degrades to shorter history instead of silently dropping
+      // every new result forever.
+      try {
+        const results = this.getResults();
+        const reduced = [
+          truncateForStorage(result),
+          ...results.slice(0, Math.floor(MAX_RESULTS / 2)),
+        ];
+        localStorage.setItem(KEYS.results, JSON.stringify(reduced));
+      } catch {
+        // storage genuinely unavailable
+      }
     }
   },
 
