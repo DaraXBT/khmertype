@@ -71,6 +71,9 @@ export default function SettingsPanel({
   }, [onClose]);
 
   function handleBackdropClick(e: React.MouseEvent<HTMLDialogElement>) {
+    // Keyboard-activated controls emit click events with clientX/Y = 0, which
+    // the geometry test would misread as a backdrop click and close the panel.
+    if (e.detail === 0) return;
     const rect = dialogRef.current?.getBoundingClientRect();
     if (!rect) return;
     const { clientX, clientY } = e;
@@ -98,6 +101,7 @@ export default function SettingsPanel({
     <dialog
       ref={dialogRef}
       onClick={handleBackdropClick}
+      aria-label="Settings"
       style={{
         position: 'fixed',
         inset: 'unset',
@@ -113,7 +117,7 @@ export default function SettingsPanel({
         padding: 0,
       }}
     >
-      <div className="settings-panel-root">
+      <div className="settings-panel-root" onClick={(e) => e.stopPropagation()}>
       <div className="settings-panel-header">
         <div>
           <span className="settings-title">Settings</span>

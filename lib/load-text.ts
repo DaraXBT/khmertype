@@ -5,8 +5,17 @@ let sampleTextsMod: Promise<typeof import('./sample-texts')> | undefined;
 let vocabMod: Promise<typeof import('./khmer-vocabulary')> | undefined;
 
 export function preloadTextModules(): void {
+  // A failed import must not be cached forever (the rejected promise would
+  // make every later load fail and fire unhandled rejections); clear the slot
+  // so the next call retries the network.
   sampleTextsMod ??= import('./sample-texts');
+  sampleTextsMod.catch(() => {
+    sampleTextsMod = undefined;
+  });
   vocabMod ??= import('./khmer-vocabulary');
+  vocabMod.catch(() => {
+    vocabMod = undefined;
+  });
 }
 
 export interface TextOptions {

@@ -74,7 +74,9 @@ export default function ResultModal({
 
   function handleShare() {
     const text = `KhmerType result: ${Math.round(resultStats.gpm)} GPM | ${Math.round(resultStats.accuracy)}% accuracy | Mode: ${mode}`;
-    navigator.clipboard.writeText(text).catch(() => {
+    // navigator.clipboard is undefined on insecure origins; a bare property
+    // access would throw synchronously before .catch could attach.
+    navigator.clipboard?.writeText(text).catch(() => {
       // Clipboard may be unavailable in restricted contexts.
     });
   }
@@ -140,14 +142,14 @@ export default function ResultModal({
         <div className="result-actions">
           <button
             type="button"
-            onClick={() => { onRetry(); onClose(); }}
+            onClick={onRetry}
             className="btn-primary"
           >
             Retry
           </button>
           <button
             type="button"
-            onClick={() => { onNewTest(); onClose(); }}
+            onClick={onNewTest}
             className="btn-secondary"
           >
             New test

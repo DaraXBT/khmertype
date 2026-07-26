@@ -490,6 +490,12 @@
   border: 0;
 }
 
+/* The input is visually clipped, so keyboard focus must surface on the track. */
+.toggle-input:focus-visible + .toggle-track {
+  outline: 2px solid var(--caret);
+  outline-offset: 2px;
+}
+
 .toggle-track {
   position: relative;
   width: 2.75rem;

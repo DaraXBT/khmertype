@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import dynamic from 'next/dynamic';
 import { LuHistory, LuSettings } from 'react-icons/lu';
 import { useSettings } from '@/hooks/useSettings';
-import TypingTest from '@/components/typing/TypingTest';
+import TypingTest, { type TypingTestControls } from '@/components/typing/TypingTest';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import { storage } from '@/lib/storage';
 import { generateId } from '@/lib/utils';
@@ -23,8 +23,9 @@ function isTypingTarget(target: EventTarget | null): boolean {
 }
 
 export default function HomeClient() {
-  const { settings, updateSettings } = useSettings();
+  const { settings, updateSettings, mounted } = useSettings();
   const focusTypingRef = useRef<(() => void) | null>(null);
+  const testControlsRef = useRef<TypingTestControls | null>(null);
 
   const [showResult, setShowResult] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
@@ -32,7 +33,6 @@ export default function HomeClient() {
   const [showCommand, setShowCommand] = useState(false);
   const [lastResult, setLastResult] = useState<TestCompletionData | null>(null);
   const [isPersonalBest, setIsPersonalBest] = useState(false);
-  const [retryKey, setRetryKey] = useState(0);
 
   const returnFocus = useCallback(() => {
     window.setTimeout(() => focusTypingRef.current?.(), 0);
@@ -89,7 +89,7 @@ export default function HomeClient() {
   }, []);
 
   const resetTest = useCallback(() => {
-    setRetryKey((key) => key + 1);
+    testControlsRef.current?.newTest();
   }, []);
 
   const commandItems = useMemo(() => [
@@ -155,13 +155,15 @@ export default function HomeClient() {
       <main className="app-main">
         <div className="typing-stage">
           <ErrorBoundary>
-            <TypingTest
-              key={retryKey}
-              settings={settings}
-              onResult={handleResult}
-              onSettingsChange={updateSettings}
-              onFocusReady={(focus) => { focusTypingRef.current = focus; }}
-            />
+            {mounted && (
+              <TypingTest
+                settings={settings}
+                onResult={handleResult}
+                onSettingsChange={updateSettings}
+                onFocusReady={(focus) => { focusTypingRef.current = focus; }}
+                onControlsReady={(controls) => { testControlsRef.current = controls; }}
+              />
+            )}
           </ErrorBoundary>
         </div>
       </main>
@@ -171,36 +173,38 @@ export default function HomeClient() {
         <span className="kbd-hint"><kbd>ctrl</kbd> + <kbd>k</kbd> menu</span>
         <span className="kbd-hint"><kbd>h</kbd> history</span>
         <span className="kbd-hint"><kbd>s</kbd> settings</span>
-        <span className="kbd-hint"><kbd>ctrl</kbd> + <kbd>enter</kbd> finish practice</span>
+        <span className="kbd-hint"><kbd>ctrl</kbd> + <kbd>enter</kbd> finish test</span>
       </footer>
 
-      <ResultModal
-        open={showResult}
-        stats={lastResult?.stats ?? null}
-        mode={lastResult?.mode ?? 'time'}
-        replay={lastResult?.replay}
-        rawInput={lastResult?.rawInput}
-        gpmSamples={lastResult?.gpmSamples}
-        isPersonalBest={isPersonalBest}
-        onRetry={() => { setShowResult(false); resetTest(); returnFocus(); }}
-        onNewTest={() => { setShowResult(false); resetTest(); returnFocus(); }}
-        onClose={() => { setShowResult(false); returnFocus(); }}
-      />
-      <HistoryList
-        open={showHistory}
-        onClose={() => { setShowHistory(false); returnFocus(); }}
-      />
-      <SettingsPanel
-        open={showSettings}
-        settings={settings}
-        onUpdate={updateSettings}
-        onClose={() => { setShowSettings(false); returnFocus(); }}
-      />
-      <CommandMenu
-        open={showCommand}
-        onClose={() => { setShowCommand(false); returnFocus(); }}
-        items={commandItems}
-      />
+      <ErrorBoundary>
+        <ResultModal
+          open={showResult}
+          stats={lastResult?.stats ?? null}
+          mode={lastResult?.mode ?? 'time'}
+          replay={lastResult?.replay}
+          rawInput={lastResult?.rawInput}
+          gpmSamples={lastResult?.gpmSamples}
+          isPersonalBest={isPersonalBest}
+          onRetry={() => { setShowResult(false); testControlsRef.current?.retryTest(); }}
+          onNewTest={() => { setShowResult(false); testControlsRef.current?.newTest(); }}
+          onClose={() => { setShowResult(false); returnFocus(); }}
+        />
+        <HistoryList
+          open={showHistory}
+          onClose={() => { setShowHistory(false); returnFocus(); }}
+        />
+        <SettingsPanel
+          open={showSettings}
+          settings={settings}
+          onUpdate={updateSettings}
+          onClose={() => { setShowSettings(false); returnFocus(); }}
+        />
+        <CommandMenu
+          open={showCommand}
+          onClose={() => { setShowCommand(false); returnFocus(); }}
+          items={commandItems}
+        />
+      </ErrorBoundary>
     </div>
   );
 }

@@ -1,6 +1,6 @@
 'use client';
 
-import { ChangeEvent } from 'react';
+import { ChangeEvent, useId } from 'react';
 
 export interface ToggleProps {
   checked: boolean;
@@ -17,7 +17,8 @@ export default function Toggle({
   id,
   className,
 }: ToggleProps) {
-  const inputId = id ?? 'toggle';
+  const generatedId = useId();
+  const inputId = id ?? generatedId;
 
   function handleChange(e: ChangeEvent<HTMLInputElement>) {
     onChange(e.target.checked);

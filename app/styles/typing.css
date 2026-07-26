@@ -290,3 +290,16 @@
 .typing-text-md { font-size: 2rem; line-height: 2.05; }
 .typing-text-lg { font-size: 2.35rem; line-height: 2.05; }
 .typing-text-xl { font-size: 2.75rem; line-height: 2.05; }
+
+.text-load-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid color-mix(in srgb, var(--text-incorrect) 40%, transparent);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--text-incorrect) 9%, transparent);
+  color: var(--text-primary);
+  font-size: 0.88rem;
+}

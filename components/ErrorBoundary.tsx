@@ -1,6 +1,6 @@
 'use client';
 
-import { Component, type ReactNode } from 'react';
+import { Component, Fragment, type ErrorInfo, type ReactNode } from 'react';
 
 interface ErrorBoundaryProps {
   children: ReactNode;
@@ -9,17 +9,28 @@ interface ErrorBoundaryProps {
 
 interface ErrorBoundaryState {
   hasError: boolean;
+  retryCount: number;
 }
 
 export default class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
   constructor(props: ErrorBoundaryProps) {
     super(props);
-    this.state = { hasError: false };
+    this.state = { hasError: false, retryCount: 0 };
   }
 
-  static getDerivedStateFromError(): ErrorBoundaryState {
+  static getDerivedStateFromError(): Partial<ErrorBoundaryState> {
     return { hasError: true };
   }
+
+  componentDidCatch(error: Error, errorInfo: ErrorInfo) {
+    console.error('KhmerType UI error:', error, errorInfo.componentStack);
+  }
+
+  handleRetry = () => {
+    // Bumping the key remounts the child subtree; merely clearing the flag
+    // re-renders the same crashed tree and re-throws immediately.
+    this.setState((state) => ({ hasError: false, retryCount: state.retryCount + 1 }));
+  };
 
   render() {
     if (this.state.hasError) {
@@ -29,7 +40,7 @@ export default class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBo
           <button
             type="button"
             className="btn-primary"
-            onClick={() => this.setState({ hasError: false })}
+            onClick={this.handleRetry}
           >
             Try again
           </button>
@@ -37,6 +48,6 @@ export default class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBo
       );
     }
 
-    return this.props.children;
+    return <Fragment key={this.state.retryCount}>{this.props.children}</Fragment>;
   }
 }

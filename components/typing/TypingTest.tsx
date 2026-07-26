@@ -50,11 +50,19 @@ const KeystrokeHint = dynamic(
   { ssr: false },
 );
 
+export interface TypingTestControls {
+  /** Restart with the same target text (true retry). */
+  retryTest: () => void;
+  /** Restart with freshly loaded text (same text in custom mode). */
+  newTest: () => void;
+}
+
 interface TypingTestProps {
   settings: UserSettings;
   onResult?: (data: TestCompletionData) => void;
   onSettingsChange?: (partial: Partial<UserSettings>) => void;
   onFocusReady?: (focus: () => void) => void;
+  onControlsReady?: (controls: TypingTestControls) => void;
 }
 
 export default function TypingTest({
@@ -62,6 +70,7 @@ export default function TypingTest({
   onResult,
   onSettingsChange,
   onFocusReady,
+  onControlsReady,
 }: TypingTestProps) {
   const [rawInput, setRawInput] = useState('');
   const [status, setStatus] = useState<TestStatus>('idle');
@@ -74,6 +83,7 @@ export default function TypingTest({
   const [practiceCategory, setPracticeCategory] = useState<PracticeCategory>(settings.practiceCategory);
   const [showCustomInput, setShowCustomInput] = useState(settings.testMode === 'custom');
   const [targetText, setTargetText] = useState<string>('');
+  const [textLoadFailed, setTextLoadFailed] = useState(false);
   const [alertDismissed, setAlertDismissed] = useState(false);
   const [composing, setComposing] = useState(false);
   const [highlightedKeys, setHighlightedKeys] = useState<Set<string>>(new Set());
@@ -162,9 +172,18 @@ export default function TypingTest({
 
   const loadTargetText = useCallback(async (m: TestMode, options: TextOptions) => {
     const requestId = ++textRequestRef.current;
-    const text = await getInitialText(m, options);
-    if (requestId === textRequestRef.current) {
-      setTargetText(text);
+    try {
+      const text = await getInitialText(m, options);
+      if (requestId === textRequestRef.current) {
+        setTargetText(text);
+        setTextLoadFailed(false);
+      }
+    } catch {
+      // A chunk 404 after a redeploy or an offline blip must surface a retry
+      // affordance, not leave a silent blank test.
+      if (requestId === textRequestRef.current) {
+        setTextLoadFailed(true);
+      }
     }
   }, []);
 
@@ -222,12 +241,26 @@ export default function TypingTest({
 
   useEffect(() => {
     if (status !== 'idle') return;
+    // Act only on a genuine divergence between persisted settings and local
+    // state (settings panel / command menu changes). Re-running on mere
+    // status transitions used to bounce custom mode back to the paste form
+    // after every reset and double-load the target text.
+    const modeChanged = settings.testMode !== mode;
+    const optionsChanged =
+      settings.timeOption !== timeOption ||
+      settings.lengthOption !== lengthOption ||
+      settings.practiceWordCount !== practiceWordCount ||
+      settings.practiceCategory !== practiceCategory;
+    if (!modeChanged && !optionsChanged) return;
+
     setMode(settings.testMode);
     setTimeOption(settings.timeOption);
     setLengthOption(settings.lengthOption);
     setPracticeWordCount(settings.practiceWordCount);
     setPracticeCategory(settings.practiceCategory);
-    setShowCustomInput(settings.testMode === 'custom');
+    if (modeChanged) {
+      setShowCustomInput(settings.testMode === 'custom');
+    }
     if (settings.testMode !== 'custom') {
       void loadTargetText(settings.testMode, {
         lengthOption: settings.lengthOption,
@@ -242,6 +275,11 @@ export default function TypingTest({
     settings.practiceWordCount,
     settings.practiceCategory,
     status,
+    mode,
+    timeOption,
+    lengthOption,
+    practiceWordCount,
+    practiceCategory,
     loadTargetText,
   ]);
 
@@ -252,10 +290,15 @@ export default function TypingTest({
     }
 
     let cancelled = false;
-    void import('@/lib/khmer-keymap').then(({ clusterToKeySet }) => {
-      if (cancelled) return;
-      setHighlightedKeys(clusterToKeySet(currentTargetGrapheme, currentTypedPartial));
-    });
+    import('@/lib/khmer-keymap')
+      .then(({ clusterToKeySet }) => {
+        if (cancelled) return;
+        setHighlightedKeys(clusterToKeySet(currentTargetGrapheme, currentTypedPartial));
+      })
+      .catch(() => {
+        // Highlighting is an aid, not a requirement; degrade silently.
+        if (!cancelled) setHighlightedKeys(new Set());
+      });
 
     return () => { cancelled = true; };
   }, [settings.showKeyboard, status, currentTargetGrapheme, currentTypedPartial]);
@@ -305,6 +348,14 @@ export default function TypingTest({
       void loadTargetText(mode, textOptions);
     }
   }, [mode, targetText, textOptions, resetTypingState, loadTargetText]);
+
+  const retryTest = useCallback(() => {
+    resetTypingState(targetText);
+  }, [resetTypingState, targetText]);
+
+  useEffect(() => {
+    onControlsReady?.({ retryTest, newTest });
+  }, [onControlsReady, retryTest, newTest]);
 
   const tryComplete = useCallback(
     (nextComparisons: ReturnType<typeof compareKhmerInput>) => {
@@ -476,6 +527,19 @@ export default function TypingTest({
 
           {showKeyboardAlert && (
             <KeyboardAlert onDismiss={() => setAlertDismissed(true)} />
+          )}
+
+          {textLoadFailed && (
+            <div className="text-load-error" role="alert">
+              <span>Could not load the practice text. Check your connection.</span>
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={() => void loadTargetText(mode, textOptions)}
+              >
+                Try again
+              </button>
+            </div>
           )}
 
           <div
